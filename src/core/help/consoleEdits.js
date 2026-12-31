@@ -251,18 +251,18 @@ export const EDITS = [
       },
       'mark': {
         args: ['item', 'number', 'image', 'number', 'number'],
-        names: ['line', 'vertex', 'image', 'x', 'y'],
-        help: 'Mark a vertex (1, 2, …; one more than there are adds it) in a photo, at a pixel',
+        names: ['line', 'point', 'image', 'x', 'y'],
+        help: 'Mark a point (1, 2, …; one more than there are adds it) in a photo, at a pixel',
       },
       'unmark': {
         args: ['item', 'number', 'image'],
-        names: ['line', 'vertex', 'image'],
-        help: 'Remove a vertex’s mark in a photo (its last mark takes the vertex with it)',
+        names: ['line', 'point', 'image'],
+        help: 'Remove a point’s mark in a photo (its last mark takes the point with it)',
       },
-      'remove-vertex': {
+      'remove-point': {
         args: ['item', 'number'],
-        names: ['line', 'vertex'],
-        help: 'Remove a vertex of a 3D line with its marks',
+        names: ['line', 'point'],
+        help: 'Remove a point of a 3D line with its marks',
       },
       'kind': {
         args: ['item', 'choice'],
@@ -398,7 +398,7 @@ export function findNamed(items, query, noun = 'item') {
 // An edit that takes something out of the project (a product, GCPs, every match, the
 // region, a photo's mask). The assistant's card asks once more before it runs one, and the
 // operation registry marks it destructive.
-const REMOVING_ACTIONS = new Set(['remove', 'clear', 'delete', 'remove-vertex', 'unmark'])
+const REMOVING_ACTIONS = new Set(['remove', 'clear', 'delete', 'remove-point', 'unmark'])
 export const editRemoves = (action) => REMOVING_ACTIONS.has(action)
 
 // An edit that changes only what is on screen (a view, a product shown or hidden, its

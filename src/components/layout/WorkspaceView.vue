@@ -13,7 +13,6 @@ import { usePosesStore } from '../../stores/usePosesStore.js'
 import { useProjectsStore } from '../../stores/useProjectsStore.js'
 import { useReconstructionStore } from '../../stores/useReconstructionStore.js'
 import { useSensorsStore } from '../../stores/useSensorsStore.js'
-import { useVectors3dStore } from '../../stores/useVectors3dStore.js'
 import { useModalsStore } from '../../stores/useModalsStore.js'
 import { useImageViewSettings } from '../../composables/useImageViewSettings.js'
 import { useTabDrag } from '../../composables/useTabDrag.js'
@@ -25,7 +24,7 @@ import { makeCanonicalToScan, makeFrameModelResolver } from '../../core/sfm/disp
 import { estimateUpFromCameras } from '../../core/sfm/geometry.js'
 import { useAppContext } from '../../appContext.js'
 import ViewerImage from '../viewers/ViewerImage.vue'
-import Digitize3dToolbox from '../viewers/Digitize3dToolbox.vue'
+import Digitize3dView from '../viewers/Digitize3dView.vue'
 import ViewerGcp from '../viewers/ViewerGcp.vue'
 import RegionToolbox from '../viewers/RegionToolbox.vue'
 import OrientToolbox from '../viewers/OrientToolbox.vue'
@@ -50,7 +49,6 @@ const { footprintPolygons: mapFootprints } = storeToRefs(useFootprintsStore())
 const { currentCrs, currentSceneType } = storeToRefs(useProjectsStore())
 const reconstructionStore = useReconstructionStore()
 const { clouds, sparseCameras, georef } = storeToRefs(reconstructionStore)
-const vectors3d = useVectors3dStore()
 const externalStore = useExternalStore()
 const { sources: rasterSources } = storeToRefs(externalStore)
 const { rasterById, ensureRasterLoaded } = externalStore
@@ -174,7 +172,12 @@ const viewerEdits = {
   removeGcp: afterRun(confirmRemoveGcp),
   removeMark: afterRun(confirmRemoveGcpObservation),
   markFiducial: afterRun(markDisplayedFiducial),
-  digitize: afterRun(digitize3d.clickPhoto),
+  drawLine3d: afterRun(digitize3d.clickLeft),
+  findLine3d: afterRun(digitize3d.clickRight),
+  moveLine3dMark: afterRun(digitize3d.moveMark),
+  setLine3dKind: afterRun(digitize3d.setKind),
+  removeLine3d: afterRun(confirmRemoveLine3d),
+  removeVertex3d: afterRun(confirmRemoveVertex3d),
 }
 function backToScaleBars() {
   exitGcpEdit()
@@ -328,7 +331,6 @@ watch(
     closeModelTools()
     if (imageViewPrefs.value.maskEdit) patchImageView({ maskEdit: false })
     if (imageViewPrefs.value.gcpEdit) exitGcpEdit()
-    if (digitize3d.active) digitize3d.stop()
     mapGcpEdit.value = false
     rasterGcpEdit.value = false
   },
@@ -544,37 +546,20 @@ watch(activeTabId, (id) => {
           @select-gcp="selectGcp"
           @delete-gcp="viewerEdits.removeGcp"
           @mark-fiducial="(event) => viewerEdits.markFiducial(tab.imageId, event)"
-          :digitize="digitize3d.active && activeTabId === tab.id"
-          :lines3d="activeTabId === tab.id ? digitize3d.inPhoto : []"
-          :line3d-id="digitize3d.lineId"
-          :vertex3d-id="digitize3d.vertexId"
-          @digitize="viewerEdits.digitize"
-        >
-          <template #tools>
-            <Digitize3dToolbox
-              v-if="digitize3d.active && activeTabId === tab.id"
-              v-model:show-in3d="digitize3d.showIn3d"
-              :lines="digitize3d.lines"
-              :line="digitize3d.line"
-              :new-kind="digitize3d.newKind"
-              :vertices="digitize3d.vertexRows"
-              :vertex-id="digitize3d.vertexId"
-              :aligned="digitize3d.frontAligned"
-              :next-photo="digitize3d.nextPhoto"
-              :length="digitize3d.lineLength"
-              :can-export="digitize3d.canExport"
-              @close="digitize3d.stop()"
-              @select-line="digitize3d.selectLine"
-              @remove-line="confirmRemoveLine3d"
-              @select-vertex="digitize3d.selectVertex"
-              @remove-vertex="(id) => confirmRemoveVertex3d({ lineId: digitize3d.lineId, vertexId: id })"
-              @new-line="digitize3d.newLine"
-              @set-kind="(kind) => vectors3d.setKind(digitize3d.lineId, kind)"
-              @next-photo="digitize3d.openNextPhoto"
-              @export="openLines3dExport"
-            />
-          </template>
-        </ViewerImage>
+        />
+        <Digitize3dView
+          v-else-if="tab.type === 'digitize'"
+          v-show="activeTabId === tab.id"
+          :tool="digitize3d"
+          :images="images"
+          @draw="viewerEdits.drawLine3d"
+          @find="viewerEdits.findLine3d"
+          @move-mark="viewerEdits.moveLine3dMark"
+          @set-kind="viewerEdits.setLine3dKind"
+          @remove-line="viewerEdits.removeLine3d"
+          @remove-vertex="(id) => viewerEdits.removeVertex3d({ lineId: digitize3d.lineId, vertexId: id })"
+          @export="openLines3dExport"
+        />
         <ViewerGcp
           v-else-if="tab.type === 'gcp'"
           v-show="activeTabId === tab.id"

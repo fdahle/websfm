@@ -15,8 +15,10 @@ import {
   normalizeLines3d,
   pathLength3d,
   placeInPhoto,
+  sizeRatio,
   solveLines3d,
   solveVertex,
+  turnToMatch,
 } from './digitize3d.js'
 import { polygonSetToGeoJson } from '../io/geojson.js'
 import { vectorSetToKml } from '../io/kml.js'
@@ -244,9 +246,10 @@ describe('linesInPhoto', () => {
     expect(inA.edges).toHaveLength(2)
     // The middle of the first edge, as the photo records it, is on the path and off its chord.
     const mid = record(CAMS.a, [0.05, -1.5, 5], LENS)
-    expect(distanceTo([inA.edges[0]], mid)).toBeLessThan(0.5)
-    expect(distanceTo([[inA.edges[0][0], inA.edges[0].at(-1)]], mid)).toBeGreaterThan(5)
-    expect(inA.edges[1]).toHaveLength(2)
+    expect(distanceTo([inA.edges[0].path], mid)).toBeLessThan(0.5)
+    expect(distanceTo([[inA.edges[0].path[0], inA.edges[0].path.at(-1)]], mid)).toBeGreaterThan(5)
+    expect(inA.edges[1].path).toHaveLength(2)
+    expect(inA.edges.map((e) => e.in3d)).toEqual([true, false])
     // A polygon closes.
     const [closed] = linesInPhoto([{ ...lines[0], kind: 'polygon' }], await solveLines3d(lines, v), v, 'a')
     expect(closed.edges).toHaveLength(3)
@@ -269,6 +272,36 @@ describe('the next photo', () => {
     expect(got.map((p) => p.imageId)).toEqual(['b', 'c', 'd'])
     expect(nextPhotos({ marks: [mark('a'), mark('b')] }, views(), X).map((p) => p.imageId)).toEqual(['c', 'd'])
     expect(nextPhotos({ marks: [mark('a')] }, views(), [0, 0, -5])).toEqual([])
+  })
+})
+
+describe('two photos side by side', () => {
+  // A camera over flat ground 100 below, turned about its axis: `deg` clockwise is how far
+  // the ground looks turned in its picture against camera 0's.
+  const above = (deg, C = [0, 0, 0], fx = 1000) => {
+    const a = (deg * Math.PI) / 180
+    const R = [
+      [Math.cos(a), -Math.sin(a), 0],
+      [Math.sin(a), Math.cos(a), 0],
+      [0, 0, 1],
+    ]
+    return { cam: { ...camAt(C, R), K: { ...K, fx, fy: fx } } }
+  }
+  const P = [3, 4, 100]
+  it('turns the second photo back by what the ground looks turned in it', () => {
+    expect(turnToMatch(P, above(0), above(47, [5, 0, 0]))).toBeCloseTo(-47, 6)
+    expect(turnToMatch(P, above(47), above(0, [5, 0, 0]))).toBeCloseTo(47, 6)
+    // Opposite strips are a few degrees off a half turn: the borders stay straight.
+    expect(turnToMatch(P, above(0), above(176))).toBe(180)
+    expect(turnToMatch(P, above(0), above(-176))).toBe(180)
+    expect(turnToMatch(P, above(0), above(5))).toBe(0)
+    expect(turnToMatch([0, 0, -5], above(0), above(90))).toBe(0)
+    expect(turnToMatch(null, above(0), above(90))).toBe(0)
+  })
+  it('compares the size of what both show', () => {
+    // Half as far away, with twice the focal length.
+    expect(sizeRatio(P, above(0), above(30, [0, 0, 50], 2000))).toBeCloseTo(4, 9)
+    expect(sizeRatio(null, above(0), above(0))).toBe(1)
   })
 })
 

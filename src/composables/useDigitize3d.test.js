@@ -11,7 +11,6 @@ import { useImagesStore } from '../stores/useImagesStore.js'
 import { useReconstructionStore } from '../stores/useReconstructionStore.js'
 import { useVectors3dStore } from '../stores/useVectors3dStore.js'
 import { useDigitize3d } from './useDigitize3d.js'
-import { useImageViewSettings } from './useImageViewSettings.js'
 
 beforeAll(async () => {
   const url = new URL('../wasm/reconstruction/reconstruction_bg.wasm', import.meta.url)
@@ -40,10 +39,9 @@ const align = (scale) => {
   useReconstructionStore().clouds = [{ id: `s${scale}`, kind: 'sparse', name: 'Sparse', cameras, points: TIES }]
 }
 
-let tool, store, activeTab
+let tool, store, activeTab, tabs
 beforeEach(() => {
   setActivePinia(createPinia())
-  useImageViewSettings().patchImageView({ digitize3d: false, maskEdit: false, gcpEdit: false })
   useImagesStore().images = [...Object.keys(AT), 'out'].map((id) => ({
     id,
     uuid: `u-${id}`,
@@ -53,76 +51,149 @@ beforeEach(() => {
   align(1)
   store = useVectors3dStore()
   activeTab = ref({ type: 'viewer' })
-  tool = useDigitize3d({ activeTab, openImageTab: (id) => (activeTab.value = { type: 'image', imageId: id }) })
+  tabs = { closed: 0 }
+  tool = useDigitize3d({
+    activeTab,
+    openDigitizeTab: () => (activeTab.value = { type: 'digitize' }),
+    closeDigitizeTab: () => {
+      tabs.closed++
+      activeTab.value = { type: 'viewer' }
+    },
+  })
 })
-const click = (P) => tool.clickPhoto({ ...seen(activeTab.value.imageId, P), reach: 3 })
-const solved = () => vi.waitFor(() => expect(store.solved[0]?.solved).toBe(2))
+const left = async (P) => {
+  tool.clickLeft(seen(tool.leftId.value, P))
+  await nextTick()
+}
+const right = async (P) => {
+  tool.clickRight(seen(tool.rightId.value, P))
+  await nextTick()
+}
+const start = async () => {
+  tool.start()
+  tool.showLeft('a')
+  await nextTick()
+}
+const solved = (n = 2) => vi.waitFor(() => expect(store.solved[0]?.solved).toBe(n))
 
-describe('drawing a line through the photos', () => {
-  it('opens an aligned photo from another view, and leaves the mask and GCP modes', async () => {
-    useImageViewSettings().patchImageView({ gcpEdit: true })
-    tool.toggle()
-    expect(activeTab.value.imageId).toBe('a')
-    expect(tool.active.value).toBe(true)
-    expect(useImageViewSettings().imageViewPrefs.value.gcpEdit).toBe(false)
-    tool.toggle()
-    expect(tool.active.value).toBe(false)
+describe('drawing a line in two photos', () => {
+  it('starts in the photo in front, and in an aligned one when that is not', () => {
+    activeTab.value = { type: 'image', imageId: 'c' }
+    tool.start()
+    expect([tool.active.value, tool.leftId.value, tool.rightId.value]).toEqual([true, 'c', null])
+    activeTab.value = { type: 'image', imageId: 'out' }
+    tool.start()
+    expect(tool.leftId.value).toBe('c')
+    expect(tool.photos.value.map((p) => p.id)).toEqual(['a', 'b', 'c'])
   })
 
-  it('walks the vertices again in the next photo, and places them', async () => {
-    tool.toggle()
-    WALL.forEach(click)
-    expect(tool.vertexRows.value.map((v) => [v.photos, v.here])).toEqual([
-      [1, true],
-      [1, true],
-    ])
-    await vi.waitFor(() => expect(store.solved[0]?.vertices).toHaveLength(2))
-    expect(tool.nextPhoto.value.vertex).toBe(1)
-    tool.openNextPhoto()
-    await nextTick()
-    const first = store.lines[0].vertices.map((v) => v.id)
-    expect(tool.vertexId.value).toBe(first[0])
-    click(WALL[0])
-    expect(tool.vertexId.value).toBe(first[1])
-    click(WALL[1])
-    // Every vertex is marked here: the next click starts a new one.
-    expect(tool.vertexId.value).toBeNull()
+  it('takes each point on the left, then on the right, and places it', async () => {
+    await start()
+    expect(tool.step.value).toBe('draw')
+    for (const [i, P] of WALL.entries()) {
+      await left(P)
+      expect([tool.step.value, tool.targetNumber.value]).toEqual(['find', i + 1])
+      // The second photo looks at the wall's depth along the mark: where the point is.
+      const at = seen(tool.rightId.value, P)
+      expect(tool.rightFocus.value.at[0]).toBeCloseTo(at.px, 0)
+      expect(tool.rightFocus.value.at[1]).toBeCloseTo(at.py, 0)
+      await right(P)
+      expect(tool.step.value).toBe('draw')
+    }
     await solved()
+    expect(store.lines).toHaveLength(1)
     tool.lines3dScene.value[0].points.forEach((p, i) => p.forEach((c, k) => expect(c).toBeCloseTo(WALL[i][k], 6)))
-    expect(tool.lineLength.value.length).toBeCloseTo(1, 6)
+    expect(tool.lineRow.value).toMatchObject({ points: 2, in3d: 2 })
+    expect(tool.lineRow.value.length.length).toBeCloseTo(1, 6)
     expect(tool.canExport.value).toBe(true)
   })
 
-  it('chooses the vertex whose mark is clicked, and moves that mark', () => {
-    tool.toggle()
-    WALL.forEach(click)
-    click(WALL[0])
-    expect(store.lines[0].vertices).toHaveLength(2)
-    expect(tool.vertexId.value).toBe(store.lines[0].vertices[0].id)
-    click([0.5, 0.2, 5])
-    expect(store.lines[0].vertices[0].marks).toEqual([{ imageId: 'a', ...seen('a', [0.5, 0.2, 5]) }])
+  it('takes a whole line on the left first, then asks for its points in order', async () => {
+    await start()
+    for (const P of WALL) await left(P)
+    expect(tool.targetNumber.value).toBe(1)
+    await right(WALL[0])
+    expect(tool.targetNumber.value).toBe(2)
+    await right(WALL[1])
+    await solved()
+    // Nothing left to find: a click on the right does nothing.
+    await right([0, 0, 5])
+    expect(store.lines[0].vertices.map((v) => v.marks.length)).toEqual([2, 2])
   })
 
-  it('takes no mark in a photo without a camera', async () => {
-    tool.toggle()
-    activeTab.value = { type: 'image', imageId: 'out' }
+  it('keeps the second photo from point to point, and goes round the others when asked', async () => {
+    await start()
+    await left(WALL[0])
+    const first = tool.rightId.value
+    await right(WALL[0])
+    await left(WALL[1])
+    expect(tool.rightId.value).toBe(first)
+    tool.otherPhoto()
+    const second = tool.rightId.value
+    expect(new Set(['a', first, second]).size).toBe(3)
+    await right(WALL[1])
+    await solved()
+    // A third photo for a point that has two.
+    const [v1] = store.lines[0].vertices
+    tool.selectVertex(v1.id)
     await nextTick()
-    expect(tool.frontAligned.value).toBe(false)
-    tool.clickPhoto({ px: 10, py: 10 })
-    expect(store.lines).toEqual([])
+    expect(tool.step.value).toBe('draw')
+    tool.otherPhoto()
+    await nextTick()
+    expect([tool.step.value, tool.targetNumber.value]).toEqual(['find', 1])
+    await right(WALL[0])
+    expect(store.lines[0].vertices[0].marks.map((m) => m.imageId).sort()).toEqual(['a', 'b', 'c'])
+  })
+
+  it('finishes a line, starts the next of the same kind, and goes on with an earlier one', async () => {
+    await start()
+    tool.setKind('polygon')
+    await left(WALL[0])
+    tool.back()
+    expect(tool.line.value).toBeNull()
+    await left(WALL[1])
+    expect(store.lines.map((l) => [l.kind, l.vertices.length])).toEqual([
+      ['polygon', 1],
+      ['polygon', 1],
+    ])
+    // In a photo the line is marked in.
+    tool.showLeft('c')
+    tool.selectLine(store.lines[0].id)
+    expect(tool.leftId.value).toBe('a')
+    tool.selectLine(store.lines[0].id)
+    expect(tool.line.value).toBeNull()
+    tool.back()
+    expect(tabs.closed).toBe(1)
+  })
+
+  it('moves a dragged mark, and says which point is uncertain and why', async () => {
+    await start()
+    for (const P of WALL) {
+      await left(P)
+      await right(P)
+    }
+    await solved()
+    expect(tool.noted.value).toBeNull()
+    const id = store.lines[0].vertices[1].id
+    tool.selectVertex(id)
+    const at = seen('a', WALL[1])
+    tool.moveMark({ id, imageId: 'a', px: at.px, py: at.py + 30 })
+    tool.selectVertex(id)
+    await vi.waitFor(() => expect(tool.noted.value).toMatchObject({ n: 2, state: 'weak', chosen: false }))
+    expect(tool.noted.value.why.key).toBe('digitize3d.why.rms')
   })
 
   it('moves the lines with a new alignment, keeping the marks', async () => {
-    tool.toggle()
-    WALL.forEach(click)
-    activeTab.value = { type: 'image', imageId: 'c' }
-    await nextTick()
-    WALL.forEach(click)
+    await start()
+    for (const P of WALL) {
+      await left(P)
+      await right(P)
+    }
     await solved()
     const marks = JSON.stringify(store.lines)
     // The same photos in a model twice the size.
     align(2)
-    await vi.waitFor(() => expect(tool.lineLength.value.length).toBeCloseTo(2, 6))
+    await vi.waitFor(() => expect(tool.lineRow.value.length.length).toBeCloseTo(2, 6))
     expect(JSON.stringify(store.lines)).toBe(marks)
   })
 })

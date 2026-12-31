@@ -52,7 +52,7 @@ This page is only about names. The methods behind them are explained in the app,
 | **DSM** | A DEM with the buildings and trees on it. | surface model | DSM |
 | **DTM** | A DEM of the bare ground. | terrain model, bare-earth model | DTM |
 | **Orthophoto** | The photos laid onto a DEM or mesh as one image that is true to the map. | orthomosaic (Metashape), orthoimage | Orthofoto |
-| **3D line** | A line or polygon with a height at every vertex, drawn by marking its vertices in two photos or more (Digitize 3D). | shape or breakline (Metashape), stereo-digitized vector | 3D-Linie |
+| **3D line** | A line or polygon with a height at every point, drawn by clicking each of its points in two photos or more (Digitize 3D). | shape or breakline (Metashape), stereo-digitized vector | 3D-Linie |
 
 ## Georeferencing
 

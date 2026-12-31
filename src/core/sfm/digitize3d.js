@@ -232,9 +232,9 @@ export function placeInPhoto(xyz, view) {
  * What one photo shows of the lines. → [{ id, name, kind, vertices: [{ id, state, mark:
  * [x, y] | null, at: [x, y] | null, aim: paths, residualPx }] }] — `mark` where it was
  * clicked in this photo, `at` where its 3D position falls. `aim` only for `aimFor` (a
- * vertex id), marked in one photo and not in this one. `edges`: paths between neighbouring
- * vertices, the 3D edge as the lens bends it where both have a position, else a straight
- * line between their marks.
+ * vertex id), marked in one photo and not in this one. `edges`: [{ path, in3d }] between
+ * neighbouring vertices, the 3D edge as the lens bends it where both have a position
+ * (`in3d`), else a straight line between their marks.
  */
 export function linesInPhoto(lines, solved, views, imageId, { aimFor = null } = {}) {
   const view = views.get(imageId)
@@ -258,11 +258,11 @@ export function linesInPhoto(lines, solved, views, imageId, { aimFor = null } = 
     const edges = []
     for (let i = l.kind === 'polygon' && vertices.length > 2 ? 0 : 1; i < vertices.length; i++) {
       const j = (i || vertices.length) - 1
-      if (xyz[i] && xyz[j]) edges.push(...edgeInPhoto(xyz[j], xyz[i], view))
+      if (xyz[i] && xyz[j]) edges.push(...edgeInPhoto(xyz[j], xyz[i], view).map((path) => ({ path, in3d: true })))
       else {
         const a = vertices[j].mark ?? vertices[j].at,
           b = vertices[i].mark ?? vertices[i].at
-        if (a && b) edges.push([a, b])
+        if (a && b) edges.push({ path: [a, b], in3d: false })
       }
     }
     return { id: l.id, name: l.name, kind: l.kind, vertices, edges }
@@ -345,6 +345,35 @@ export function nextPhotos(vertex, views, position) {
     out.push({ imageId: v.id, name: v.name, angleDeg, at, score: angle * (1 - 0.6 * edge ** 4) })
   }
   return out.sort((a, b) => b.score - a.score || a.name?.localeCompare?.(b.name) || 0).map(({ score: _, ...r }) => r)
+}
+
+// ── Two photos side by side ───────────────────────────────────────────────────
+
+/**
+ * How far to turn `to` on screen, in clockwise degrees (−180…180], so that what is up in
+ * `from` at a model position is up in it too. Within `turnSnapDeg` of a quarter turn it is
+ * that quarter turn, which keeps the photo's borders straight. 0 when either does not see it.
+ */
+export function turnToMatch(xyz, from, to) {
+  if (!xyz || !from || !to) return 0
+  const depth = projectWithDepth(from.cam, ...xyz)?.depth
+  const a = projectWithDepth(to.cam, ...xyz)
+  if (!depth || !a) return 0
+  // A short step up in `from`'s picture: against its camera's y axis.
+  const step = depth * 0.01
+  const b = projectWithDepth(to.cam, ...xyz.map((v, i) => v - step * from.cam.R[1][i]))
+  if (!b || Math.hypot(b.u - a.u, b.v - a.v) < 1e-9) return 0
+  const deg = (-Math.atan2(b.u - a.u, a.v - b.v) * 180) / Math.PI
+  const quarter = Math.round(deg / 90) * 90
+  const turn = Math.abs(deg - quarter) <= DIGITIZE3D_TUNING.turnSnapDeg ? quarter : deg
+  return turn <= -180 ? turn + 360 : turn + 0
+}
+
+/** How many times larger `to` records what lies at a model position than `from` does (1 when unknown). */
+export function sizeRatio(xyz, from, to) {
+  const a = xyz && from && projectWithDepth(from.cam, ...xyz)
+  const b = xyz && to && projectWithDepth(to.cam, ...xyz)
+  return a && b ? to.cam.K.fx / b.depth / (from.cam.K.fx / a.depth) : 1
 }
 
 // ── In the ground's frame ─────────────────────────────────────────────────────

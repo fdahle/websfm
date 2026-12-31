@@ -2636,9 +2636,11 @@ vertex is reported uncertain below a ray angle of `DIGITIZE3D_TUNING.minAngleDeg
 reprojection error of `maxRmsPx`; it keeps its position and says why. In a photo without a mark,
 a vertex marked elsewhere is shown on its epipolar curve: the viewing ray, over the depths the
 tie points of that photo span, projected point by point through the other photo's own lens
-model, so it bends with the distortion. The next photo offered is the one that sees the vertex
+model, so it bends with the distortion. The second photo offered is the one that sees the vertex
 (by its position, or at the tie points' depth along its ray) at the angle nearest
-`goodAngleDeg` to the photos it has. Exports place the vertices through the current
+`goodAngleDeg` to the photos it has. It is shown turned (`turnToMatch`) by the angle between the
+first photo's up direction, projected into it at that place, and its own, and at the first photo's
+ground scale (`sizeRatio`). Exports place the vertices through the current
 georeference and carry each line's vertex count, largest RMS and smallest ray angle.
 
 Reference COG conversion keeps full-resolution sample values; nearest-sample overviews are

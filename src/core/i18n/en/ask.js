@@ -26,12 +26,12 @@ export default {
   removeLine3d: {
     title: 'Remove 3D line?',
     message:
-      'Remove “{name}” with its {n, plural, one {# vertex} other {# vertices}} and their marks? This can’t be undone.',
+      'Remove “{name}” with its {n, plural, one {# point} other {# points}} and their marks? This can’t be undone.',
   },
   removeVertex3d: {
-    title: 'Remove vertex?',
+    title: 'Remove point?',
     message:
-      'Remove vertex {n, number} of “{name}” with its marks in {photos, plural, one {# photo} other {# photos}}? This can’t be undone.',
+      'Remove point {n, number} of “{name}” with its marks in {photos, plural, one {# photo} other {# photos}}? This can’t be undone.',
   },
   removeMark: { title: 'Remove mark?', message: 'Remove the mark of “{gcp}” in “{image}”?' },
   removeLayer: {

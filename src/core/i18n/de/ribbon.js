@@ -411,8 +411,8 @@ export default {
     },
     'digitize-3d': {
       label: 'In 3D digitalisieren',
-      tip: 'Linien und Polygone in 3D zeichnen: ihre Stützpunkte in zwei oder mehr Fotos markieren',
-      blurb: 'Linien und Polygone in 3D, in zwei oder mehr Fotos markiert',
+      tip: '3D-Linien und -Polygone in den Fotos zeichnen: jeden Punkt in zwei Fotos nebeneinander anklicken',
+      blurb: 'Linien und Polygone in 3D, in zwei Fotos nebeneinander gezeichnet',
     },
     'digitize-3d-tab': { label: 'In 3D di-\ngitalisieren' },
     'measure-3d': {

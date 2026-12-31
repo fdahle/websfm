@@ -119,6 +119,7 @@ const {
   showImageInTab,
   openProductTab,
   openGcpTab,
+  openDigitizeTab,
   // Aliased: App.vue wraps this in an `openRasterTab` that also kicks off the
   // lazy plane hydration.
   openRasterTab: openRasterTabRaw,
@@ -225,8 +226,8 @@ const {
   allGcpsBrief,
 } = useGcpEditing({ activeTab, openImageTab, openGcpTab, closeTab })
 
-// Tools ▸ Measure ▸ Digitize 3D: lines marked in the photos.
-const digitize3d = reactive(useDigitize3d({ activeTab, openImageTab }))
+// Tools ▸ Measure ▸ Digitize 3D: lines drawn in two photos side by side.
+const digitize3d = reactive(useDigitize3d({ activeTab, openDigitizeTab, closeDigitizeTab: () => closeTab('digitize') }))
 
 // Quality Report hub: open on a given section.
 function openQuality(section = 'overview') {
@@ -626,7 +627,7 @@ onMounted(async () => {
         const tab = activeTab.value
         if (tab?.type === 'image' && imageViewPrefs.value.maskEdit) patchImageView({ maskEdit: false })
         else if (tab?.type === 'image' && imageViewPrefs.value.gcpEdit) exitGcpEdit()
-        else if (tab?.type === 'image' && digitize3d.active) digitize3d.stop()
+        else if (tab?.type === 'digitize') digitize3d.back()
         // A 3D tool only from the 3D view: on another tab it is out of sight.
         else if (tab?.id === 'viewer' && exitModelTool()) {
           /* left the active 3D tool */

@@ -25,7 +25,6 @@ import {
   paintResiduals,
   paintGcpGuides,
   paintGcps,
-  paintLines3d,
   paintFiducials,
   paintLoupe,
   paintBrushCursor,
@@ -54,13 +53,6 @@ const props = defineProps({
   selectedGcpId: { type: String, default: null },
   maskEdit: { type: Boolean, default: false }, // mask-edit mode (floating toolbar)
   gcpEdit: { type: Boolean, default: false }, // GCP-edit mode: click to add/mark a GCP
-  // Digitize 3D (composables/useDigitize3d.js): what this photo shows of the lines
-  // (core/sfm/digitize3d.js linesInPhoto), and the line and vertex a click marks. Its
-  // toolbox comes in the `tools` slot.
-  digitize: { type: Boolean, default: false },
-  lines3d: { type: Array, default: () => [] },
-  line3dId: { type: String, default: null },
-  vertex3dId: { type: String, default: null },
   // Film sensor (F4): the sensor's calibrated fiducial marks + this image's
   // clicked observations. isFilm gates the "Mark fiducial…" menu + overlay.
   isFilm: { type: Boolean, default: false },
@@ -119,8 +111,6 @@ const emit = defineEmits([
   'mark-fiducial',
   'exit-mask-edit',
   'exit-gcp-edit',
-  // A click while digitizing: { px, py, reach }, reach the pixels a mark is hit within.
-  'digitize',
 ])
 
 // The <img>'s @error (a blob: URL can outlive the file behind it, and the store
@@ -264,10 +254,6 @@ watch(
     () => props.showFiducials,
     () => props.showResiduals,
     () => props.residuals,
-    () => props.digitize,
-    () => props.lines3d,
-    () => props.line3dId,
-    () => props.vertex3dId,
   ],
   drawOverlay,
 )
@@ -361,19 +347,15 @@ function renderOverlay() {
     paintGcps(ctx, view, props.gcps, props.selectedGcpId)
   }
 
-  if (props.digitize && props.lines3d.length && exact) {
-    paintLines3d(ctx, view, props.lines3d, { lineId: props.line3dId, vertexId: props.vertex3dId })
-  }
-
   // Fiducial markers (F4) + ghost guides for the marks not placed yet.
   if (props.showFiducials && props.isFilm && props.fiducialObs?.length && exact) {
     paintFiducials(ctx, view, props.fiducialObs, fidResidual.value, fidGhosts.value)
   }
 
-  // Magnifier loupe — a zoomed inset around the cursor while working with GCPs or 3D lines,
+  // Magnifier loupe — a zoomed inset around the cursor while working with GCPs,
   // so marks can be placed precisely without zooming the whole view. Drawn last
   // (on top), pinned to a corner so it never covers the point being marked.
-  if ((props.showGcps || props.digitize || (props.showFiducials && props.isFilm)) && mousePos) {
+  if ((props.showGcps || (props.showFiducials && props.isFilm)) && mousePos) {
     paintLoupe(ctx, view, imgEl.value, frame.value, mousePos)
   }
 
@@ -394,10 +376,6 @@ function renderOverlay() {
 
 const dragging = ref(false)
 const hoverPx = ref(null)
-
-// A press that may be a click placing something: a GCP mark, or a 3D line's vertex.
-const placing = computed(() => props.gcpEdit || props.digitize)
-const HIT_PX = 8 // how near, on screen, a click counts as on a vertex's mark
 
 let smartDown = null // { x, y, alt } pending click-vs-drag while Smart tool active
 let smartMoved = false // pointer moved past the click threshold → it's a pan, not a click
@@ -473,7 +451,7 @@ function onMouseDown(e) {
     startY = e.clientY
     startTx = tx.value
     startTy = ty.value
-  } else if (placing.value && editable.value && e.button === 0) {
+  } else if (props.gcpEdit && editable.value && e.button === 0) {
     // Like the Smart tool: arm a pending click AND a pan; a real drag pans, a click
     // (no movement past the threshold, decided in onMouseUp) places/marks a GCP.
     const { x, y } = getViewportCoords(e)
@@ -537,8 +515,7 @@ async function onMouseUp() {
     dragging.value = false
     if (!moved && editable.value) {
       const pix = toImagePixel(down.x, down.y)
-      if (pix && props.digitize) emit('digitize', { px: pix.px, py: pix.py, reach: HIT_PX / scale.value })
-      else if (pix) {
+      if (pix) {
         // A selected GCP → mark this image's observation of it; otherwise create a
         // new GCP here (parent owns both, same handlers as the right-click menu).
         if (props.selectedGcpId != null) emit('mark-gcp', { gcpId: props.selectedGcpId, px: pix.px, py: pix.py })
@@ -657,16 +634,16 @@ defineExpose({ fit, zoomIn, zoomOut, clearMask, triggerDepthImport, clearDepth }
       ref="container"
       class="viewport"
       :class="{
-        grabbing: dragging && (!maskEdit || !tool || !editable) && (!placing || !editable),
+        grabbing: dragging && (!maskEdit || !tool || !editable) && (!gcpEdit || !editable),
         drawing: editable && maskEdit && (tool === 'brush' || tool === 'erase'),
-        crosshair: editable && ((maskEdit && (tool === 'rect' || tool === 'smart')) || placing),
+        crosshair: editable && ((maskEdit && (tool === 'rect' || tool === 'smart')) || gcpEdit),
       }"
       @wheel="onWheel"
       @mousedown="onMouseDown"
       @mousemove="onMouseMove"
       @mouseup="onMouseUp"
       @mouseleave="onMouseLeave"
-      @dblclick="(!maskEdit || !tool || !editable) && (!placing || !editable) && fit()"
+      @dblclick="(!maskEdit || !tool || !editable) && (!gcpEdit || !editable) && fit()"
       @contextmenu="onContextMenu"
     >
       <img
@@ -699,7 +676,7 @@ defineExpose({ fit, zoomIn, zoomOut, clearMask, triggerDepthImport, clearDepth }
       <!-- Only the low-res TIFF preview is in: marks/masks would land imprecisely
            and the mask canvas is rebuilt when full resolution arrives. A very large
            scan never gets past its reduced copy, so say so instead of "waiting". -->
-      <div v-if="(maskEdit || placing) && imageReady && !editable" class="edit-locked">
+      <div v-if="(maskEdit || gcpEdit) && imageReady && !editable" class="edit-locked">
         <template v-if="!largeScan">{{ t('viewer.image.loadingFull') }}</template>
         <template v-else-if="maskEdit">{{ t('viewer.image.largePaint') }}</template>
         <template v-else>{{ t('viewer.image.largeMark') }}</template>
@@ -747,8 +724,6 @@ defineExpose({ fit, zoomIn, zoomOut, clearMask, triggerDepthImport, clearDepth }
         @delete="(id) => emit('delete-gcp', id)"
         @close="emit('exit-gcp-edit')"
       />
-
-      <slot name="tools" />
 
       <!-- Right-click context menu (general → GCP / fiducial chooser sub-modes). -->
       <ImageContextMenu

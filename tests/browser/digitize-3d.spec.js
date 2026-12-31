@@ -57,22 +57,35 @@ const markers = (page) =>
     return out
   })
 
-const frontPhoto = (page) =>
-  page.evaluate(() => document.querySelector('#app').__vue_app__._instance.setupState.activeTab?.imageId ?? null)
+// The tool's own state: which photos it shows, and what the next click does.
+const tool = (page) =>
+  page.evaluate(() => {
+    const d = document.querySelector('#app').__vue_app__._instance.setupState.digitize3d
+    return { left: d.leftId, right: d.rightId, step: d.step, target: d.targetNumber, turn: d.rightTurn }
+  })
 
-// A click on one of the photo's own pixels, by where the drawn photo lies on the screen.
-async function clickPixel(page, { size }, [px, py]) {
-  const photo = page.locator('.image-viewer:visible img.image')
+// Where one of a photo's own pixels is on the screen, read from the transform it is drawn
+// with (a turned photo's box says nothing about its corners).
+async function screenOf(page, side, [px, py]) {
+  const photo = page.locator(`[data-test=digitize-${side}]`).locator('img')
   await expect(photo).not.toHaveClass(/pending/)
-  const at = await photo.evaluate(
-    (el, [px, py, w, h]) => {
-      const b = el.getBoundingClientRect()
-      return { x: b.x + (px / w) * b.width, y: b.y + (py / h) * b.height }
+  return photo.evaluate(
+    (el, [px, py]) => {
+      const p = new DOMMatrix(getComputedStyle(el).transform).transformPoint(new DOMPoint(px, py))
+      const b = el.parentElement.getBoundingClientRect()
+      return { x: b.x + p.x, y: b.y + p.y, box: [b.x, b.y, b.right, b.bottom] }
     },
-    [px, py, ...size],
+    [px, py],
   )
-  await page.mouse.click(at.x, at.y)
 }
+async function clickPixel(page, side, at) {
+  const { x, y, box } = await screenOf(page, side, at)
+  // The place has to be in view: a user cannot click what is not.
+  expect(x > box[0] && x < box[2] && y > box[1] && y < box[3], `${side} photo shows the point`).toBe(true)
+  await page.mouse.move(x, y)
+  await page.mouse.click(x, y)
+}
+const shot = (page, name) => page.screenshot({ path: test.info().outputPath(`${name}.png`) })
 
 const lines = (page) =>
   page.evaluate(async () => {
@@ -92,37 +105,69 @@ test('a line clicked in two photos gets its 3D position, and exports at the scal
   await openFixture(page)
   const truth = await markers(page)
 
-  // From the 3D view, the command opens an aligned photo.
-  await command(page, 'digitize-3d')
-  const box = page.getByRole('toolbar', { name: 'Digitize 3D' })
-  await expect(box).toBeVisible()
-  await expect(box).toContainText('Click the first vertex of a new line')
-  const first = Object.keys(truth)[0]
+  // From a photo, the command opens the two photos with that one on the left.
+  const [first] = Object.values(truth)
   await page.evaluate(
     (id) => document.querySelector('#app').__vue_app__._instance.setupState.openImageTab(id),
-    truth[first].id,
+    first.id,
   )
-  await expect.poll(() => frontPhoto(page)).toBe(truth[first].id)
-  for (const at of truth[first].at) await clickPixel(page, truth[first], at)
-  await expect.poll(async () => (await lines(page)).lines[0]?.vertices.length).toBe(2)
-  await expect(box.locator('.dt-state.one')).toHaveCount(2)
+  await command(page, 'digitize-3d')
+  const box = page.locator('[data-test=digitize-3d]')
+  const says = page.locator('[data-test=digitize-instruction]')
+  await expect(says).toHaveText('Click the first point of a new line in the left photo')
+  expect(await tool(page)).toMatchObject({ left: first.id, right: null, step: 'draw' })
+  await expect(page.locator('[data-test=digitize-left]').locator('img')).not.toHaveClass(/pending/)
+  await shot(page, '1-start')
 
-  // The next photo opens with the first vertex chosen; two clicks mark both.
-  const next = box.getByRole('button', { name: 'Next photo' })
-  await expect(next).toBeEnabled()
-  await next.click()
-  await expect.poll(() => frontPhoto(page)).not.toBe(truth[first].id)
-  const to = await frontPhoto(page)
-  const there = Object.values(truth).find((t) => t.id === to)
-  expect(there, 'the photo offered shows both markers').toBeTruthy()
-  await expect(box).toContainText('Click vertex 1 of “Line 1” in this photo')
-  await page.screenshot({ path: test.info().outputPath('aiming.png') })
-  await clickPixel(page, there, there.at[0])
-  await expect(box).toContainText('Click vertex 2 of “Line 1” in this photo')
-  await clickPixel(page, there, there.at[1])
-  await expect(box).toContainText('Click the next vertex of “Line 1”')
-  await expect.poll(async () => (await lines(page)).solved[0]?.solved).toBe(2)
-  await page.screenshot({ path: test.info().outputPath('drawn.png') })
+  // Each point on the left, then on the right, in the photo brought up for it.
+  for (const [i, at] of first.at.entries()) {
+    await clickPixel(page, 'left', at)
+    await expect(says).toHaveText(`Now click point ${i + 1} in the right photo: it lies on the dashed line`)
+    const now = await tool(page)
+    const there = Object.values(truth).find((t) => t.id === now.right)
+    expect(there, 'the photo offered shows both markers').toBeTruthy()
+    // Its close-up on the left sets it there to the pixel.
+    await clickPixel(page, 'close', at)
+    const to = await screenOf(page, 'right', there.at[i])
+    await page.mouse.move(to.x + 40, to.y + 25)
+    await page.waitForTimeout(200)
+    await shot(page, `${2 + 2 * i}-find-${i + 1}`)
+    await clickPixel(page, 'right', there.at[i])
+    await expect(says).toHaveText('Click the next point of “Line 1” in the left photo')
+    await expect.poll(async () => (await lines(page)).solved[0]?.solved).toBe(i + 1)
+    await page.waitForTimeout(200)
+    await shot(page, `${3 + 2 * i}-placed-${i + 1}`)
+  }
+  await expect(box.locator('.dz-progress')).toContainText('2 of 2 points in 3D')
+
+  // A mark dragged off its place says so, and dragged back is well again.
+  const [, end] = first.at
+  const from = await screenOf(page, 'left', end)
+  const drag = async (a, b) => {
+    await page.mouse.move(a.x, a.y)
+    await page.mouse.down()
+    await page.mouse.move(b.x, b.y, { steps: 4 })
+    await page.mouse.up()
+  }
+  const off = { x: from.x + 14, y: from.y - 18 }
+  await drag(from, off)
+  await expect(page.locator('[data-test=digitize-note]')).toContainText('Point 2')
+  await shot(page, '6-uncertain')
+  // Show it zooms both photos there, where it can be dragged back to the pixel.
+  await page.locator('[data-test=digitize-note]').getByRole('button', { name: 'Show it' }).click()
+  await page.waitForTimeout(200)
+  await shot(page, '7-shown')
+  const marked = (await lines(page)).lines[0].vertices[1].marks.find((m) => m.imageId === first.id)
+  await drag(await screenOf(page, 'left', [marked.px, marked.py]), await screenOf(page, 'left', end))
+  await expect(page.locator('[data-test=digitize-note]')).toContainText('in 3D from 2 photos')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-test=digitize-note]')).toHaveCount(0)
+
+  // Another photo for the same point asks for it there too.
+  const before = (await tool(page)).right
+  await box.getByRole('button', { name: 'Other photo' }).click()
+  expect((await tool(page)).right).not.toBe(before)
+  await page.keyboard.press('Escape')
 
   // The bar's known length, by the project's own scale bar.
   const bar = await page.evaluate(async () => {
@@ -149,15 +194,13 @@ test('a line clicked in two photos gets its 3D position, and exports at the scal
   // A click lands on a screen pixel, which is several of the photo's.
   expect(Math.hypot(...at[0].map((c, k) => c - at[1][k])) / bar).toBeCloseTo(1, 1)
 
-  // The 3D view draws it, and × asks before it removes the line.
-  await command(page, 'view-viewer')
-  await page.waitForTimeout(500)
-  await page.screenshot({ path: test.info().outputPath('view3d.png') })
-  await command(page, 'digitize-3d')
-  await expect(box).toBeVisible()
-  await box.locator('.dt-list.short .dt-del').click()
+  // Finished, the next click starts another line; Escape with none being drawn closes the view.
+  await box.getByRole('button', { name: 'Finish line' }).click()
+  await expect(says).toHaveText('Click the first point of a new line in the left photo')
+  await shot(page, '8-finished')
+  await box.getByRole('button', { name: 'Remove this line…' }).click()
   await page.getByRole('dialog', { name: 'Remove 3D line?' }).getByRole('button', { name: 'Remove' }).click()
-  await expect(box).toContainText('No lines yet.')
+  await expect(box).toContainText('No lines yet')
   await page.keyboard.press('Escape')
   await expect(box).toHaveCount(0)
   expect(errors).toEqual([])

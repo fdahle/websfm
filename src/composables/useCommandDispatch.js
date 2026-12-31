@@ -497,10 +497,9 @@ export function useCommandDispatch({ tabs, viewers, view, map, tools, exports, r
       case 'export-lines3d':
         openLines3dExport()
         break
-      // Tools ▸ Measure ▸ Digitize 3D: a mode of the photo in front; from another view it
-      // opens an aligned photo.
+      // Tools ▸ Measure ▸ Digitize 3D: a view of its own, on the photo in front when there is one.
       case 'digitize-3d':
-        digitize3d.toggle()
+        digitize3d.start()
         break
       case 'view-viewer':
         activateTab('viewer')

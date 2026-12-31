@@ -114,7 +114,7 @@ export const useVectors3dStore = registerProjectStore(
       if (at < 0) vertex.marks.push(mark)
       else vertex.marks[at] = mark
       const n = line.vertices.indexOf(vertex) + 1
-      log(`${at < 0 ? 'Marked' : 'Moved'} vertex ${n} of "${line.name}" in ${imageName(imageId)}`, 'info', 'Products', {
+      log(`${at < 0 ? 'Marked' : 'Moved'} point ${n} of "${line.name}" in ${imageName(imageId)}`, 'info', 'Products', {
         channel: 'activity',
         command: editCommand('line3d mark', [line.name, n, imageName(imageId), px2(px), px2(py)]),
       })
@@ -130,7 +130,7 @@ export const useVectors3dStore = registerProjectStore(
       const n = line.vertices.indexOf(vertex) + 1
       vertex.marks = vertex.marks.filter((m) => m.imageId !== imageId)
       if (!vertex.marks.length) line.vertices = line.vertices.filter((v) => v !== vertex)
-      log(`Removed the mark of vertex ${n} of "${line.name}" in ${imageName(imageId)}`, 'info', 'Products', {
+      log(`Removed the mark of point ${n} of "${line.name}" in ${imageName(imageId)}`, 'info', 'Products', {
         channel: 'activity',
         command: editCommand('line3d unmark', [line.name, n, imageName(imageId)]),
       })
@@ -143,9 +143,9 @@ export const useVectors3dStore = registerProjectStore(
       const i = line?.vertices.findIndex((v) => v.id === vertexId) ?? -1
       if (i < 0) return false
       line.vertices.splice(i, 1)
-      log(`Removed vertex ${i + 1} of "${line.name}"`, 'info', 'Products', {
+      log(`Removed point ${i + 1} of "${line.name}"`, 'info', 'Products', {
         channel: 'activity',
-        command: editCommand('line3d remove-vertex', [line.name, i + 1]),
+        command: editCommand('line3d remove-point', [line.name, i + 1]),
       })
       save()
       return true

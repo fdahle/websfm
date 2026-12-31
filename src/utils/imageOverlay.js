@@ -378,62 +378,6 @@ export function paintGcps(ctx, view, gcps, selectedGcpId) {
   }
 }
 
-// ── Lines digitized in 3D (core/sfm/digitize3d.js linesInPhoto) ────────────────
-
-/**
- * The lines of Digitize 3D over a photo: their edges, a filled dot where a vertex is marked
- * here, a ring where its 3D position falls in a photo it is not marked in (orange when the
- * position is uncertain), and the chosen vertex's aiming line. The line being drawn is
- * strong, the others faint.
- */
-export function paintLines3d(ctx, view, lines, { lineId = null, vertexId = null } = {}) {
-  const trace = (path) => {
-    ctx.beginPath()
-    path.forEach(([px, py], i) => {
-      const { x, y } = nativeToScreen(view, px, py)
-      if (i) ctx.lineTo(x, y)
-      else ctx.moveTo(x, y)
-    })
-    ctx.stroke()
-  }
-  for (const l of lines) {
-    const own = l.id === lineId
-    const colour = `rgba(80,200,255,${own ? 0.95 : 0.55})`
-    ctx.save()
-    ctx.lineWidth = own ? 2 : 1.4
-    ctx.strokeStyle = colour
-    for (const e of l.edges) trace(e)
-    l.vertices.forEach((v, i) => {
-      const chosen = own && v.id === vertexId
-      if (chosen && v.aim.length) {
-        ctx.save()
-        ctx.setLineDash([5, 4])
-        ctx.lineWidth = 1.8
-        ctx.strokeStyle = 'rgba(120,230,180,0.95)'
-        for (const p of v.aim) trace(p)
-        ctx.restore()
-      }
-      const at = v.mark ?? v.at
-      if (!at) return
-      const { x, y } = nativeToScreen(view, at[0], at[1])
-      const c = chosen
-        ? 'rgba(255,210,0,0.95)'
-        : v.state === 'weak' || v.state === 'failed'
-          ? 'rgba(255,150,40,0.95)'
-          : colour
-      ctx.beginPath()
-      ctx.arc(x, y, chosen ? 6 : 4, 0, Math.PI * 2)
-      ctx.fillStyle = c
-      ctx.strokeStyle = c
-      ctx.lineWidth = 1.8
-      if (v.mark) ctx.fill()
-      else ctx.stroke()
-      if (own) drawGuideLabel(ctx, x + 9, y - 9, String(i + 1), c)
-    })
-    ctx.restore()
-  }
-}
-
 // ── Fiducial marks (F4) ───────────────────────────────────────────────────────
 
 /**

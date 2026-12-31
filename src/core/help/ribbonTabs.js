@@ -52,15 +52,14 @@ const EDIT_GCPS = {
   activeKey: 'gcpEdit',
   needs: ['gcpView'],
 }
-// One mode of the photo in front; from another view it opens an aligned photo. Its home is
-// Tools ▸ Measure, and the Picture tab offers it beside the photo's other modes.
+// A view of its own with two photos side by side, on the photo in front when there is one. Its
+// home is Tools ▸ Measure, and the Picture tab offers it beside what else a photo is marked for.
 const DIGITIZE_3D = {
   id: 'digitize-3d',
   guide: 'digitize-3d',
-  tip: 'Draw 3D lines and polygons by marking their vertices in two photos or more',
+  tip: 'Draw 3D lines and polygons in the photos: click each point in two of them, side by side',
   label: 'Digitize 3D',
   icon: 'line-3d',
-  activeKey: 'digitize3d',
   needs: ['sparse'],
 }
 const DIGITIZE_3D_TAB = { ...DIGITIZE_3D, label: 'Digitize\n3D', labelId: 'digitize-3d-tab' }
@@ -171,7 +170,7 @@ export function measureMenu() {
       blurb: 'Show, reopen and export saved results',
     },
     { section: 'Photos' },
-    { ...DIGITIZE_3D, blurb: 'Lines and polygons in 3D, marked in two photos or more' },
+    { ...DIGITIZE_3D, blurb: 'Lines and polygons in 3D, drawn in two photos side by side' },
     { section: 'Clouds & meshes' },
     {
       id: 'measure-3d',

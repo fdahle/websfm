@@ -195,7 +195,7 @@ export function useConsoleEnv({
       'mark'([line, vertex, image, px, py]) {
         const n = line.ref.vertices.length
         if (!Number.isInteger(vertex) || vertex < 1 || vertex > n + 1)
-          return { text: `"${line.name}" has ${n} vertices: give 1 to ${n + 1}`, level: 'error' }
+          return { text: `"${line.name}" has ${n} points: give 1 to ${n + 1}`, level: 'error' }
         const { width, height } = image.ref.meta ?? {}
         if (px < 0 || py < 0 || px > width || py > height)
           return { text: `${image.name} is ${width} × ${height} px: (${px}, ${py}) is outside it`, level: 'error' }
@@ -204,11 +204,11 @@ export function useConsoleEnv({
       'unmark': ([line, vertex, image]) =>
         lines3d.removeMark(line.id, line.ref.vertices[vertex - 1]?.id, image.id)
           ? undefined
-          : { text: `"${line.name}": vertex ${vertex} has no mark in ${image.name}`, level: 'error' },
-      'remove-vertex': ([line, vertex]) =>
+          : { text: `"${line.name}": point ${vertex} has no mark in ${image.name}`, level: 'error' },
+      'remove-point': ([line, vertex]) =>
         lines3d.removeVertex(line.id, line.ref.vertices[vertex - 1]?.id)
           ? undefined
-          : { text: `"${line.name}" has no vertex ${vertex}`, level: 'error' },
+          : { text: `"${line.name}" has no point ${vertex}`, level: 'error' },
       'kind': ([line, kind]) => lines3d.setKind(line.id, kind) || `"${line.name}" is a ${kind} already`,
       'rename': ([line, name]) => lines3d.renameLine(line.id, name) || `"${line.name}" keeps its name`,
       'remove': ([list]) => list.forEach((l) => lines3d.removeLine(l.id)),

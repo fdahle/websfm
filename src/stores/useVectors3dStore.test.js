@@ -81,7 +81,7 @@ describe('in the console', () => {
     expect(shape()).toEqual([['Ridge', 'line', [['i1', 'i2'], ['i2']]]])
     expect(store.lines[0].vertices[0].marks[0]).toEqual({ imageId: 'i1', px: 100.5, py: 200 })
     run('line3d unmark Ridge 1 "IMG 1.jpg"')
-    run('line3d remove-vertex Ridge 2')
+    run('line3d remove-point Ridge 2')
     expect(shape()).toEqual([['Ridge', 'line', [['i2']]]])
     run('line3d remove Ridge')
     expect(shape()).toEqual([])

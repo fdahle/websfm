@@ -2031,6 +2031,12 @@ export const DIGITIZE3D_TUNING = {
   // At most this many points of the sparse model are read to guess a vertex's depth from its
   // first photo. Fewer is quicker and guesses more coarsely.
   depthSamplePoints: 200000,
+  // The second photo is turned the same way up as the first. Within this many degrees of a
+  // quarter turn it gets the quarter turn, so its borders stay straight.
+  turnSnapDeg: 12,
+  // How much of the second photo's shorter side is shown around the place a point should be,
+  // as a fraction. Smaller zooms in further, and may leave a badly guessed point out of view.
+  focusShare: 0.4,
 }
 
 // Classify Points ▸ vegetation and buildings (core/products/pointClasses.js). Lengths

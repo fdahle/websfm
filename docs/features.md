@@ -128,7 +128,7 @@ product or an imported raster is open in front.
 | Tools ▸ Measure | Profile | Elevation profile along a line (DEM). | [Build DEM](../src/guide/dem.md) |
 | Tools ▸ Measure | Volume | Cut / fill against a base surface (DEM). | [Build DEM](../src/guide/dem.md) |
 | Tools ▸ Measure | Saved measurements | Show, reopen and export saved results. | [Build DEM](../src/guide/dem.md) |
-| Tools ▸ Measure | Digitize 3D | Lines and polygons in 3D, marked in two photos or more. | [Digitize 3D](../src/guide/digitize-3d.md) |
+| Tools ▸ Measure | Digitize 3D | Lines and polygons in 3D, drawn in two photos side by side. | [Digitize 3D](../src/guide/digitize-3d.md) |
 | Tools ▸ Measure | Measure in 3D | Distance, height and surface area picked on clouds and meshes. | [Point Cloud Tools](../src/guide/point-cloud-tools.md) |
 | Tools ▸ Measure | Distance to reference… | Per-point distance to another cloud or a mesh (change detection). | [Distance to Reference](../src/guide/cloud-distance.md) |
 | Tools ▸ Measure | Section… | Cut a thin slice and export it as a 2D profile. | [Point Cloud Tools](../src/guide/point-cloud-tools.md) |

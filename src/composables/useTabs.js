@@ -96,6 +96,14 @@ export function useTabs(imageById, showMap) {
     activeTabId.value = tabId
   }
 
+  // Digitize 3D: its two photos side by side, one tab for the tool.
+  function openDigitizeTab() {
+    if (!tabs.value.some((t) => t.id === 'digitize')) {
+      tabs.value.push({ id: 'digitize', type: 'digitize', title: 'Digitize 3D', closable: true })
+    }
+    activeTabId.value = 'digitize'
+  }
+
   function openMetadataTab() {
     if (!tabs.value.some((t) => t.id === 'metadata')) {
       tabs.value.push({ id: 'metadata', type: 'table', title: 'Metadata', closable: true })
@@ -232,6 +240,7 @@ export function useTabs(imageById, showMap) {
     openImageTab,
     showImageInTab,
     openGcpTab,
+    openDigitizeTab,
     openMetadataTab,
     openProductTab,
     openRasterTab,

@@ -138,7 +138,6 @@ export function useRibbonState({
       isFilm: sensorForImage(tab.imageId)?.kind === 'film',
       maskEdit: prefs.maskEdit,
       gcpEdit: prefs.gcpEdit,
-      digitize3d: prefs.digitize3d,
       kpStatus: img.kpStatus,
       kpCount: img.kpCount,
       hasMask: !!img.mask,
