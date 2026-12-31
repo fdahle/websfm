@@ -577,6 +577,11 @@ function focusConsole() {
 }
 
 // ── Bootstrap ─────────────────────────────────────────────────────────────────
+// Settled once the project list is read and what the start shows is open. A script's new
+// project waits for it (scriptProject.js): made earlier, the start would find no project
+// and open the New Project dialog over it.
+let startDone
+const started = new Promise((resolve) => (startDone = resolve))
 onMounted(async () => {
   window.addEventListener('keydown', (e) => {
     // A viewer (3D selection, measuring) or menu that acted on this key consumed it;
@@ -636,17 +641,21 @@ onMounted(async () => {
   // What's New's badge, once the page has settled (the changelog is its own chunk).
   setTimeout(loadChangelog, 3000)
 
-  const available = await opfs.isAvailable()
-  if (!available) {
-    setPersistenceAvailable(false)
-    return
-  }
+  try {
+    const available = await opfs.isAvailable()
+    if (!available) {
+      setPersistenceAvailable(false)
+      return
+    }
 
-  await loadIndex()
-  startProjectSync()
-  // The first project's dialog, the last project (Settings ▸ General ▸ On start), or
-  // the project list.
-  await openOnStart({ openLast: openLastProject.value })
+    await loadIndex()
+    startProjectSync()
+    // The first project's dialog, the last project (Settings ▸ General ▸ On start), or
+    // the project list.
+    await openOnStart({ openLast: openLastProject.value })
+  } finally {
+    startDone()
+  }
 })
 
 // ── Import (dropped / picked files) ──────────────────────────────────────────────
@@ -1028,6 +1037,7 @@ installScriptApi(
     dem,
     ortho,
     busy: () => isBusy.value,
+    started,
     createProject: handleCreateProject,
     addImages,
     suggestCrs: () => crsSuggestion.value,

@@ -164,3 +164,37 @@ test('a script creates a project, adds photos to it and exports, without a dialo
   expect((await download).suggestedFilename()).toMatch(/\.ply$/)
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
+
+// A script that does not wait: the call is made the moment the API is there, while the app
+// still reads its project list. The start must not open New Project over the script's one.
+// The CRS, in no catalogue, is looked up on a slow epsg.io, so that a project not waiting
+// for the start is still being made when the start finds none.
+test('a project a script creates while the app starts has no dialog over it', async ({ page }) => {
+  await page.route('https://epsg.io/**', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    await route.fulfill({
+      body: '+proj=utm +zone=32 +datum=WGS84 +units=m +no_defs',
+      headers: { 'access-control-allow-origin': '*' },
+    })
+  })
+  await page.addInitScript(() => {
+    window.__early = new Promise((resolve) => {
+      const { port1, port2 } = new MessageChannel()
+      port1.onmessage = () => {
+        if (!window.websfm?.newProject) return port2.postMessage(0)
+        port1.close()
+        resolve(window.websfm.newProject({ name: 'Early', type: 'aerial', crs: 'EPSG:999901' }))
+      }
+      port2.postMessage(0)
+    })
+  })
+  await page.goto('/')
+  expect(await page.evaluate(() => window.__early)).toMatchObject({ ok: true })
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const made = await page.evaluate(async () => {
+    const { useProjectsStore } = await import('/src/stores/useProjectsStore.js')
+    const { projects, currentProjectName, currentCrs } = useProjectsStore()
+    return { listed: projects.map((p) => p.name), open: currentProjectName, crs: currentCrs }
+  })
+  expect(made).toEqual({ listed: ['Early'], open: 'Early', crs: 'EPSG:999901' })
+})

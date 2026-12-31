@@ -18,7 +18,8 @@ const no = (reason) => ({ ok: false, reason })
 
 /**
  * `deps`, from App.vue: currentProjectId, currentCrs, images, sensors and gcps (refs),
- * busy() → true while a run holds the app, createProject({ name, sceneType, crs }),
+ * busy() → true while a run holds the app, started (a promise: the app's start is over, its
+ * project list read and its first dialog or project open), createProject({ name, sceneType, crs }),
  * addImages(files), suggestCrs() → the projected CRS where the photos are or null,
  * setCrs(code), addGcps, importSensors, readGeoPackageFile, saveProjectFile, runExport
  * (useExports), clouds, dem and ortho (refs), tapLog (useOperations.js).
@@ -31,6 +32,7 @@ export function createScriptProject(deps) {
     sensors = { value: [] },
     gcps = { value: [] },
     busy,
+    started,
     createProject,
     addImages,
     suggestCrs,
@@ -53,6 +55,7 @@ export function createScriptProject(deps) {
   return {
     /** An empty project, opened. Without `crs`, an aerial one takes the UTM zone of its first photos. */
     async newProject({ name = 'Project', type = 'aerial', crs = null } = {}) {
+      await started
       if (busy()) return no('Another run is in progress — wait for it, or cancel it')
       if (!TYPES.includes(type)) return no(`type is ${TYPES.join(' or ')}`)
       if (typeof name !== 'string' || !name.trim()) return no('name is a text')

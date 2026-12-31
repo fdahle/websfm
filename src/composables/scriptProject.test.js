@@ -10,6 +10,7 @@ function app({
   createFails = false,
   exportLines = [{ source: 'Export', level: 'success', message: 'Exported' }],
   saveFails = null,
+  started = undefined,
 } = {}) {
   const calls = []
   const state = {
@@ -27,6 +28,7 @@ function app({
   const project = createScriptProject({
     ...state,
     busy: () => state.running,
+    started,
     createProject: async (p) => {
       calls.push(['create', p])
       if (!createFails) {
@@ -73,6 +75,17 @@ function app({
 const photos = (...names) => names.map((n) => new File([n], n, { type: 'image/jpeg' }))
 
 describe('window.websfm: a project from photos to files', () => {
+  it('makes a new project only once the app has started', async () => {
+    let startDone
+    const { project, calls } = app({ started: new Promise((resolve) => (startDone = resolve)) })
+    const made = project.newProject({ name: 'Early' })
+    await new Promise((r) => setTimeout(r, 0))
+    expect(calls).toEqual([])
+    startDone()
+    expect((await made).ok).toBe(true)
+    expect(calls).toHaveLength(1)
+  })
+
   it('takes the coordinate system of the first photos, once, unless one was given', async () => {
     const { project, calls } = app()
     expect(await project.newProject({ name: ' Flight ' })).toMatchObject({ ok: true })
