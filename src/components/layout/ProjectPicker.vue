@@ -410,9 +410,11 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- Teleported: the picker clips (overflow:hidden) and, when centered, sits
-         in a transformed ancestor — which would re-root `position: fixed`. -->
+         in a transformed ancestor — which would re-root `position: fixed`.
+         data-modal-exempt: outside the start screen's dialog, the menu would be inert
+         with the app behind it (utils/modalFocus.js). -->
     <Teleport to="body">
-      <div v-if="menu" class="row-menu" :style="{ left: menu.x + 'px', top: menu.y + 'px' }">
+      <div v-if="menu" class="row-menu" :style="{ left: menu.x + 'px', top: menu.y + 'px' }" data-modal-exempt>
         <button
           class="menu-item"
           :disabled="menu.id !== currentProjectId"

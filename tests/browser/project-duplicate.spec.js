@@ -125,3 +125,45 @@ test('a folder project duplicates into a folder you pick', async ({ page, browse
   expect(copy).toEqual({ storage: 'folder', id: true, name: 'On disk (copy)' })
   expect(errors).toEqual([])
 })
+
+// The start screen is a modal dialog and the row menu lies outside it: every item must
+// still take a click there, not only in the dropdown of an open project.
+test('the start screen renames, duplicates and deletes a project from its row menu', async ({ page }) => {
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto('/')
+  await page.getByPlaceholder('My Project').fill('Survey')
+  await page.getByRole('button', { name: 'Create project', exact: true }).click()
+  await expect(page.locator('.loading-overlay')).toHaveCount(0)
+  await page.evaluate(async () => (await import('/src/utils/persistence.js')).flushPersistence())
+  await page.reload()
+
+  const picker = page.locator('.project-picker[role="dialog"]')
+  const row = (name) => picker.locator('.project-item').filter({ has: page.getByText(name, { exact: true }) })
+  const choose = async (name, label) => {
+    await row(name).getByTitle('Project actions').click()
+    await page.locator('.row-menu').getByRole('button', { name: label, exact: true }).click()
+  }
+
+  await choose('Survey', 'Rename')
+  const field = picker.locator('.rename-input')
+  await expect(field).toBeFocused()
+  await field.fill('Quarry')
+  await field.press('Enter')
+  await expect(row('Quarry')).toHaveCount(1)
+
+  await choose('Quarry', 'Duplicate')
+  await expect(row('Quarry (copy)')).toHaveCount(1)
+
+  // Escape closes the menu alone.
+  await row('Quarry').getByTitle('Project actions').click()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.row-menu')).toHaveCount(0)
+  await expect(picker).toBeVisible()
+
+  await choose('Quarry (copy)', 'Delete')
+  await page.getByRole('dialog', { name: 'Delete project?' }).getByRole('button', { name: 'Delete' }).click()
+  await expect(row('Quarry (copy)')).toHaveCount(0)
+  await expect(row('Quarry')).toHaveCount(1)
+  expect(errors).toEqual([])
+})
