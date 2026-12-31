@@ -162,9 +162,20 @@ export async function writeFileIn(dir, filename, data, { append = false } = {}) 
         throw error
       }
     } catch (error) {
+      await dropEmpty(dir, filename)
       throw isStorageFull(error) || (await outOfSpace(data)) ? storageFullError(filename, error) : error
     }
   })
+}
+
+// A file is created before its first write, so one that failed leaves it empty: a reader would
+// take it for data where there is none yet.
+async function dropEmpty(dir, filename) {
+  try {
+    if (!(await (await dir.getFileHandle(filename)).getFile()).size) await dir.removeEntry(filename)
+  } catch {
+    // Not there, or not to be removed: the error to report is the write's.
+  }
 }
 
 // Out of space: the browser's quota for this site (OPFS), or the disk under it or

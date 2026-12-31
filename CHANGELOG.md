@@ -52,6 +52,7 @@ Notable changes to WebSfM. The format follows
 - **Very large georeferenced point clouds are exported to COPC where they are.** Past roughly 90 million points, the COPC file held positions near zero instead of map coordinates. The same is fixed for a point cloud that is still that large after thinning it on import; export or import such a cloud again.
 - **All matches are there after reopening a project.** When the last pairs of a matching run ended without a result, the project could open with no matches at all. They are now saved completely, and a project saved that way before opens with its matches again; run Match Features with **Match only new pairs** to try the few pairs that were left out.
 - **Photos are detected again after a closed tab.** When the tab closed or crashed during Detect Features, the photos in progress stayed marked as running, and every later run skipped them. They are now detected by the next run, also in projects saved that way before.
+- **A full disk no longer empties a photo's features.** When saving the features of a photo failed, an empty file stayed behind, and Match Features took the photo for one without features although they were still in memory. Nothing is left behind now, and the features in memory are used.
 
 ## [1.2.1] — 2026-12-27
 

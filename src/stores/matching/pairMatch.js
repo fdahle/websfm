@@ -187,14 +187,14 @@ export function createPairMatcher({
       // sharing an image load its descriptors from OPFS exactly once.
       const loadDesc = (id, src) => {
         if (descCache?.has(id)) return descCache.get(id)
-        // Persistent: OPFS is the copy (detection drops its in-memory one once
-        // saved); the in-memory copy only survives a failed save.
+        // Persistent: OPFS is the copy, as detection drops its in-memory one once saved.
+        // One that is still there is newer: its save is under way, or failed.
         const t0 = performance.now()
         let t1 = t0
         const p = (
-          isPersisting()
-            ? opfs.loadDescriptors(projectId, id).then((d) => d ?? src.descriptors ?? null)
-            : Promise.resolve(src.descriptors ?? null)
+          src.descriptors || !isPersisting()
+            ? Promise.resolve(src.descriptors ?? null)
+            : opfs.loadDescriptors(projectId, id)
         )
           // SIFT matches in RootSIFT; legacy L2 detections convert here, once per run
           // (core/features/siftDescriptors.js). Never in place: `src.descriptors` is

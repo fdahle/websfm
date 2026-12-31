@@ -22,9 +22,8 @@ import { pluralize } from '../../core/textFormat.js'
 /** One photo's descriptors in the space matching uses (RootSIFT for SIFT), as floats, or null. */
 export function descriptorLoader({ projectId, persisting }) {
   return async (img) => {
-    const d = persisting
-      ? ((await opfs.loadDescriptors(projectId, img.uuid)) ?? img.descriptors ?? null)
-      : (img.descriptors ?? null)
+    // An in-memory copy is newer than the file: its save is under way, or failed.
+    const d = img.descriptors ?? (persisting ? await opfs.loadDescriptors(projectId, img.uuid) : null)
     // Stored bytes widen into a new array; VLAD's codebook and residuals are float maths.
     return descriptorsAsFloat(toMatchSpace(d, img, img.descDim ?? 128))
   }

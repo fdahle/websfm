@@ -838,13 +838,13 @@ export function createSparseRun({
         for (let i = 0; i < imgs.length; i++) {
           const img = imgs[i]
           if ((img.detector ?? 'sift') !== 'sift' || (img.descDim ?? 128) !== 128) continue
-          const raw = isPersisting()
-            ? ((await opfs.loadDescriptors(projects.currentProjectId, img.uuid)) ?? img.descriptors)
-            : img.descriptors
+          // An in-memory copy is newer than the file: its save is under way, or failed.
+          const raw =
+            img.descriptors ?? (isPersisting() ? await opfs.loadDescriptors(projects.currentProjectId, img.uuid) : null)
           const d = toMatchSpace(raw, img, 128)
           if (!d || d.length !== img.kpCount * 128) continue
-          // Stored bytes are this encoding already; the image's own in-memory copy (a
-          // project not saved) is copied, since the buffer is transferred.
+          // Stored bytes are this encoding already; the image's own in-memory copy
+          // is copied, since the buffer is transferred.
           let u8 = rootSiftToU8(d)
           if (u8 === img.descriptors) u8 = u8.slice()
           input.images[i].descU8 = u8
