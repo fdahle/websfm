@@ -23,6 +23,8 @@ import {
 import { DEFAULT_BUDGET_BYTES, formatBytes } from '../../core/dense/memBudget.js'
 import { pluralize } from '../../core/textFormat.js'
 import { msg } from '../../core/i18n/msg.js'
+import { render } from '../../core/i18n/index.js'
+import { MESH_NEEDS_LOWER_QUALITY, lowerMeshQuality, lowerQualityNeed } from '../../core/products/meshQuality.js'
 import { TEXTURE_DEFAULTS } from '../../core/defaults.user.js'
 import { applyTuningOverrides } from '../tuningOverrides.js'
 import { isSharedArray, postableCopy } from '../../core/bigArray.js'
@@ -89,6 +91,9 @@ export function createMeshRun({
   // authoritative arrays here costs one temporary copy, but makes cancellation
   // genuinely non-destructive: terminating a worker cannot strand detached
   // source buffers. Upserts a single kind:'mesh' cloud.
+  // → { error: { code, depth, suggestedQuality, suggestedSettings } } when the mesh needs
+  // a lower quality (core/products/meshQuality.js), for the caller to offer it; else
+  // nothing.
   async function generateMesh(settings = {}, onProgress) {
     const tRun = performance.now()
     // replaceMain: Mesh ▸ Replace the main mesh (where the mesh goes, not how it is built).
@@ -207,8 +212,17 @@ export function createMeshRun({
       await save()
     } catch (err) {
       if (cancelled(err, 'Mesh')) return
-      log(`Mesh failed: ${err?.message ?? err}`, 'error', 'Products')
+      const need = lowerQualityNeed(err)
+      const lower = need && lowerMeshQuality(meshSettings, need.depth)
+      const why = !lower
+        ? (err?.message ?? err)
+        : `the surface at octree depth ${need.depth} needs more memory than this browser gives the solver. ` +
+          (lower.suggestedQuality
+            ? `Build it at a lower quality (${render(msg(`mesh.preset.${lower.suggestedQuality}.label`))})`
+            : 'Lower the octree depth, or set a Region around part of the scene')
+      log(`Mesh failed: ${why}`, 'error', 'Products')
       reconStatus.value = 'error'
+      if (lower) return { error: { code: MESH_NEEDS_LOWER_QUALITY, depth: need.depth, ...lower } }
     }
   }
 
@@ -309,6 +323,7 @@ export function createMeshRun({
         const i = queue.shift()
         // Only this tile's samples go, handed over (core/products/mesh.js tileTask).
         const task = tileTask(share, i)
+        // One tile that fails fails the mesh: no other is started.
         results[i] = await workerMeshTile(
           { task },
           {
@@ -321,7 +336,10 @@ export function createMeshRun({
               report(lbl)
             },
           },
-        )
+        ).catch((err) => {
+          queue.length = 0
+          throw err
+        })
         done[i] = 1
         report(msg('progress.label.tileDone', { i: i + 1, n }))
         // A fresh worker for the next tile: a wasm heap reused tile after tile grew

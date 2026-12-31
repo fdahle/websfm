@@ -89,6 +89,12 @@ export default {
       '{why}. Go on and {action} anyway? The changes that failed to save are lost; Cancel keeps this project open, so you can export it first (Other ▸ Export Project).',
     confirm: 'Continue',
   },
+  meshMemory: {
+    title: 'The mesh does not fit in memory',
+    quality: 'This browser cannot solve a mesh this fine. Build it again as {quality}?',
+    depth: 'This browser cannot solve a mesh this fine. Build it again with the octree depth lowered by one?',
+    confirm: 'Build again',
+  },
   folderNotEmpty: {
     title: 'Folder not empty',
     create: '“{name}” is not empty. Create the project in it anyway?',

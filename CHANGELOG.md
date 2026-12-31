@@ -39,6 +39,7 @@ Notable changes to WebSfM. The format follows
 - **Cameras stay put after editing the sparse model.** Gradual selection and Optimize cameras forgot, after a first edit, how strongly Sparse Model had weighted the tie points and that the bands of a multispectral camera belong together, so a second edit could shift the model. Both are now kept, also in saved projects. Thanks to the DroneDB developers, who found and fixed this and the six bugs below in their fork, and wrote the import of GCP lists.
 - **A georeference survives reopening after a change of coordinate system.** In a project whose coordinate system was changed after its photos came in, opening it again could drop the georeference and mark the DEM and orthophoto as outdated.
 - **GCP accuracies count in projects in degrees.** Accurate GCPs in a longitude and latitude project were treated as having no accuracy, so they did not hold the model.
+- **A large mesh finishes, or offers a lower quality.** A surface too large for the first solver could fail although the larger one had room for it. It now goes on there, and where the browser has none, WebSfM offers to build the mesh again at a lower quality.
 
 ## [1.2.1] — 2026-12-27
 

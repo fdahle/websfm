@@ -22,7 +22,8 @@ The octree depth of the Poisson solve sets detail, time and memory; each level i
 four times the triangles. **Auto** (0) picks it from the cloud: a small block keeps the
 detail its points carry, a large one stops at a mesh size a browser tab holds. The
 quality cards set how far Auto goes: Coarse for a preview, Balanced for most work, Fine
-for detail where you have the memory. A depth set by hand is used as is, lowered only
+for detail where you have the memory. Where the solve does not fit in the browser's
+memory, WebSfM offers to build it again one quality lower. A depth set by hand is used as is, lowered only
 when the cloud is too sparse for it.
 
 ## Leaf size

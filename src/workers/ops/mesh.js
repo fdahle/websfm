@@ -13,6 +13,7 @@ import {
   parseMeshBuffer,
   parseMeshStats,
 } from '../../core/products/mesh.js'
+import { markNeedsLowerQuality, solverOutOfMemory } from '../../core/products/meshQuality.js'
 import { bigArrayCaps } from '../../core/bigArray.js'
 import { msg } from '../../core/i18n/msg.js'
 
@@ -113,7 +114,8 @@ const HEAP64_BYTES = 12 * 2 ** 30
 // whose projected heap (core/products/mesh.js poissonHeapBytes) passes the 32-bit heap, or
 // one the 32-bit build ran out of memory on. A trap leaves a wasm instance unusable, so
 // after one this worker keeps to the 64-bit build (and the store starts every mesh run on
-// fresh workers). Past the 64-bit heap too, the error says so with the numbers: the
+// fresh workers). Without Memory64 the error asks for a lower mesh quality
+// (meshQuality.js). Past the 64-bit heap too, the error says so with the numbers: the
 // quarry's 208 M-point cloud at depth 10 needs 14.5 GB (natively), more than the 16 GiB
 // heap holds once the allocator's growth is counted (tiled Poisson, plan D5, is the fix).
 export function makeMeshOps() {
@@ -145,7 +147,7 @@ export function makeMeshOps() {
         try {
           return stagedPoisson(emit, wasm64)(args)
         } catch (err) {
-          if (!(err instanceof WebAssembly.RuntimeError) || wasm64.last_panic()) throw err
+          if (!(err instanceof WebAssembly.RuntimeError) || !solverOutOfMemory(wasm64.last_panic())) throw err
           throw new Error(
             `the Poisson solve needs more memory than the 16 GB a 64-bit WebAssembly module holds ` +
               `(≈ ${(need / 2 ** 30).toFixed(1)} GB projected, ${(args.pos.length / 3).toLocaleString('en')} samples at ` +
@@ -158,9 +160,9 @@ export function makeMeshOps() {
       try {
         return stagedPoisson(emit, mesh32)(args)
       } catch (err) {
-        // Out of memory aborts without a panic message; a panic is a bug that the other
-        // build would only repeat.
-        if (!wasm64 || !(err instanceof WebAssembly.RuntimeError) || mesh32.last_panic()) throw err
+        // Any other panic is a bug that the other build would only repeat.
+        if (!(err instanceof WebAssembly.RuntimeError) || !solverOutOfMemory(mesh32.last_panic())) throw err
+        if (!wasm64) throw markNeedsLowerQuality(err, args.depth)
         broken32 = true
         emit('log', [
           `Mesh: the 32-bit solver stopped (${err.message}, most likely out of its 4 GB heap) — solving again ` +

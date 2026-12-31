@@ -8,11 +8,13 @@ import { ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useImagesStore } from '../stores/useImagesStore.js'
 import { useModalsStore } from '../stores/useModalsStore.js'
+import { useProjectsStore } from '../stores/useProjectsStore.js'
 import { useReconstructionStore } from '../stores/useReconstructionStore.js'
 import { useCloudToolRequests } from './useCloudToolRequests.js'
 import { cancelRun, isAbort } from '../workers/computeClient.js'
 import { useImageViewSettings } from './useImageViewSettings.js'
 import { useLog } from './useLog.js'
+import { confirmDialog } from './useConfirmations.js'
 import { useDemCoregistration } from './useDemCoregistration.js'
 import { showToast } from './useToasts.js'
 import { useProjectMerge } from './useProjectMerge.js'
@@ -182,10 +184,27 @@ export function useDialogRuns({
     startRunTime('ortho')
     await runGenerateOrtho(settings)
   }
+  // The solver ran out of memory (core/products/meshQuality.js): build it again coarser?
+  const offerLowerMesh = ({ suggestedQuality }) =>
+    confirmDialog({
+      title: t('ask.meshMemory.title'),
+      message: suggestedQuality
+        ? t('ask.meshMemory.quality', { quality: t(`mesh.preset.${suggestedQuality}.label`) })
+        : t('ask.meshMemory.depth'),
+      confirmLabel: t('ask.meshMemory.confirm'),
+      danger: false,
+    })
   async function onMeshRun(settings) {
     startRunTime('mesh')
     meshOpen.value = false
-    await runGenerateMesh(settings)
+    const projectId = useProjectsStore().currentProjectId
+    let run = settings
+    for (;;) {
+      const lower = (await runGenerateMesh(run))?.lower
+      if (!lower || !(await offerLowerMesh(lower))) return
+      if (useProjectsStore().currentProjectId !== projectId) return
+      run = { ...run, ...lower.suggestedSettings }
+    }
   }
   // Cloud editing. Each modal emits a ready-made request ({ sourceIds, settings, name });
   // the mode is fixed by which modal sent it. Always adds a new cloud — non-destructive.

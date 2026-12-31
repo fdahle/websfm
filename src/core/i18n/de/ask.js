@@ -94,6 +94,13 @@ export default {
       '{why}. Trotzdem fortfahren ({action})? Die nicht gespeicherten Änderungen gehen verloren; Abbrechen lässt dieses Projekt offen, sodass Sie es zuerst exportieren können (Weiteres ▸ Projekt exportieren).',
     confirm: 'Fortfahren',
   },
+  meshMemory: {
+    title: 'Das Mesh passt nicht in den Speicher',
+    quality: 'Dieser Browser kann ein so feines Mesh nicht berechnen. Als {quality} neu erstellen?',
+    depth:
+      'Dieser Browser kann ein so feines Mesh nicht berechnen. Mit um eins verringerter Octree-Tiefe neu erstellen?',
+    confirm: 'Neu erstellen',
+  },
   folderNotEmpty: {
     title: 'Ordner nicht leer',
     create: '„{name}“ ist nicht leer. Das Projekt trotzdem darin anlegen?',

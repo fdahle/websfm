@@ -13,6 +13,7 @@ import { MATCH_DEFAULTS } from '../core/defaults.user.js'
 import { FUSION_STEPS, SPARSE_STEPS } from '../core/runSteps.js'
 import { isMsg, msg } from '../core/i18n/msg.js'
 import { render } from '../core/i18n/index.js'
+import { MESH_NEEDS_LOWER_QUALITY } from '../core/products/meshQuality.js'
 import { dialogRunTitle } from './useDialogBusy.js'
 import { runLocked, runLockTitle } from './useRunLock.js'
 
@@ -464,7 +465,9 @@ export function usePipeline({
   }
 
   // Products — mesh (screened Poisson over the dense cloud). Single worker call;
-  // cancel by terminating the worker (the store catches the rejection).
+  // cancel by terminating the worker (the store catches the rejection). A surface no
+  // solver here can hold comes back as { ok: false, lower: { suggestedQuality,
+  // suggestedSettings } }, for a dialog's run to offer (useDialogRuns).
   async function runGenerateMesh(settings) {
     return withProgress(
       msg('progress.title.mesh'),
@@ -472,8 +475,11 @@ export function usePipeline({
       () => cancelWorkers('mesh cancelled'),
       { indeterminate: true, source: 'Products' },
       async () => {
-        await generateMesh(settings, report)
-        return finishRun()
+        const result = await generateMesh(settings, report)
+        if (result?.error?.code !== MESH_NEEDS_LOWER_QUALITY) return finishRun()
+        const { suggestedQuality, suggestedSettings } = result.error
+        const done = await finishRun(false, 'The mesh needs a lower quality')
+        return done.cancelled ? done : { ...done, lower: { suggestedQuality, suggestedSettings } }
       },
     )
   }
