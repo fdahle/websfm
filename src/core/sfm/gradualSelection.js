@@ -170,7 +170,8 @@ async function constrainedRefine(cameras, kept, bundleAdjust, constraints, { sub
       frame: frameFromSimilarity(dh.sim, 'survey'),
       sample: demHoldSampler(dh.grid),
       sigma: dh.sigma,
-      relative: dh.absolute === false,
+      // By its shape alone where the camera positions place the model, as in the run.
+      relative: dh.absolute === false || !anchorSetup,
     }).anchors
   }
   const constrained = !!(anchorSetup || priorSet || demList.length)

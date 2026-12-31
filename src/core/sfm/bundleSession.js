@@ -25,6 +25,7 @@
 
 import { bundleAdjust } from './reconstruction.js'
 import { selfCalHolds, holdTermNames } from './selfCalHolds.js'
+import { focalIsMeasured } from './selfCalSchedule.js'
 import { validateSelfCalUpdate } from './selfCalGuard.js'
 import { focalSigmaNote, solvedLensSigma } from './focalSigma.js'
 import { distortPixel } from './distortion.js'
@@ -1451,7 +1452,17 @@ export function createBundleSession(ctx) {
       }
       return null
     }
-    const anchorsNow = (ptIds, frame) =>
+    // Placed by camera positions, the DEM's height stays out of the solve too (`relative`)
+    // and moves the block afterwards, by the weights below: drone GPS heights are off
+    // together by an amount nobody knows, and a solve given both heights meets them by
+    // the size of the block (a larger one has its ground further below the cameras) or by
+    // the focal, neither of which a rigid shift touches. Unless a focal is only a guess:
+    // the DEM's height is then what tells it, and held at the height the wrong focal gives
+    // the ground, the DEM's relief would drive it further off.
+    const focalGuessed = [...cameras.keys()].some(
+      (u) => !focalIsMeasured(intrinsicsRecord.get(imageByUuid(u)?.sensorId ?? `image:${u}`)?.source),
+    )
+    const anchorsNow = (ptIds, { frame, source }) =>
       demAnchors({
         points: {
           pos: trackPositions(tracks, ptIds),
@@ -1461,7 +1472,7 @@ export function createBundleSession(ctx) {
         sample,
         sigma,
         maxAnchors: cfg.demHoldMaxAnchors ?? 4000,
-        relative: !absolute,
+        relative: !absolute || (source === 'cameras' && !focalGuessed),
       })
     const fmt = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}`
     // Each round fits the frame to the cameras again (an outer iteration: a focal far
@@ -1489,7 +1500,7 @@ export function createBundleSession(ctx) {
         return null
       }
       record.frame = held.source
-      const { anchors, stats } = anchorsNow(ptIds, held.frame)
+      const { anchors, stats } = anchorsNow(ptIds, held)
       if (anchors.length < (cfg.demHoldMinAnchors ?? 20)) {
         log(
           `Hold to a reference DEM skipped — ${pluralize(stats.candidates, 'tie point')} over stable ground on the ` +
@@ -1497,7 +1508,8 @@ export function createBundleSession(ctx) {
           'warn',
           'Sparse',
         )
-        return round ? record : null
+        if (!round) return null
+        break
       }
       record.rounds.push({ ...stats })
       last = held
@@ -1536,7 +1548,11 @@ export function createBundleSession(ctx) {
           precision: round === rounds - 1 ? precisionAsk(held.fit) : null,
         },
       )
-      if (!r) return record.rounds.length > 1 ? record : null
+      // A refused second round leaves the first one's model, whose height is still to be set.
+      if (!r) {
+        if (!round) return null
+        break
+      }
       notePrecision('dem', r, {
         uuidList: r.solveUuids ?? uuidList,
         fit: held.fit,
@@ -1550,7 +1566,7 @@ export function createBundleSession(ctx) {
     const ptIds = heldIds()
     const held = last?.source === 'cameras' ? last : await frameNow(uuidList, ptIds.length)
     if (held) {
-      record.after = anchorsNow(ptIds, held.frame).stats
+      record.after = anchorsNow(ptIds, held).stats
       // The block's height between the two kinds of control, in closed form. A shift of
       // the whole block up or down changes no image residual, so only the camera
       // positions and the held tie points weigh it, and at a DEM's σ of metres they are a

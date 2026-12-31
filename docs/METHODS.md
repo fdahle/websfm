@@ -1515,9 +1515,8 @@ weak height observations from it constrain exactly that low-frequency mode.
   (`core/sfm/demHoldGrid.js`, ≤ 400 × 400 over the cameras and GCPs grown by half the
   block, NaN off stable ground), in the vertical datum of the control, sampled bilinearly.
 - **Placement**: with ≥ 3 GCPs the model is refitted to them afterwards (§6.3), as they
-  are accurate. With camera positions alone a refit would undo the hold's height: the
-  cheapest way for the solve to meet the DEM is often to move the whole block against
-  loose positions (drone GPS), and a fit to those positions lifts it back. So each round
+  are accurate. With camera positions alone a refit would undo the hold's height, as it
+  puts the block back at the height of the positions. So each round
   fits the frame to the cameras (an outer iteration that also pulls a badly guessed focal
   in), and the model is placed in the last round's frame (`summary.demHold.sim`, kept on
   the cloud as `heldFrame`, georeference method `dem-hold`). A rigid vertical shift of the
@@ -1526,6 +1525,18 @@ weak height observations from it constrain exactly that low-frequency mode.
   the frame is moved by its least-squares value instead,
   `d = (W_dem·median(dz) + Σ wᵢcᵢ) / (W_dem + Σ wᵢ)`, cᵢ each camera's height above its
   position and W, w the inverse vertical variances.
+- **Height outside the solve**: with camera positions as the frame, each target is the DEM
+  plus the median difference (`demAnchors` `relative`), so the solve sees the DEM's shape and
+  not its height, and `d` above sets the height afterwards. Drone GPS heights are off
+  together by an amount no residual shows, often metres. A solve given the DEM's height as
+  well meets both through the block's **size** (a larger block has its ground further below
+  its cameras) or its focal, which moves the edges sideways; a shift of the finished block
+  touches neither. Where the positions' heights happen to be right, the DEM's height could
+  have corrected the focal; that is given up, as nothing in the data says when they are.
+  Where a camera's focal is only the default field-of-view guess, the DEM keeps its height in
+  the solve: it is then what tells the focal, and held at the height a wrong focal gives the
+  ground, the DEM's relief would drive the focal further off. With
+  ≥ 3 GCPs in the solve the DEM keeps its height: surveyed control has no such offset.
 - **Datums**: the DEM sets the height only when its heights and the control's are in one
   known datum (converted, or the same ellipsoidal or global-geoid datum). Otherwise each
   target is the DEM plus the median difference (`demAnchors` `relative`), so the hold keeps

@@ -25,7 +25,9 @@ blunder) are left out, and the hold is rebuilt over two rounds, as a point that 
 sideways meets the DEM elsewhere. GCPs still place the model and the DEM only keeps
 its shape. Placed by camera positions alone, the model's height is set between them
 and the DEM, each by its accuracy: drone GPS heights a metre off give way to thousands
-of held tie points. That needs both heights in one known
+of held tie points. The model is moved up or down as a whole for this, so a height the
+two disagree on does not change its size. Only for photos without a known focal length
+does the DEM's height also help to find the focal. That needs both heights in one known
 [vertical datum](help:vertical-datum); otherwise the DEM holds the shape only.
 
 It is not [DEM co-registration](help:dem-coregistration), which moves a finished DEM

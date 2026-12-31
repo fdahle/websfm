@@ -1023,6 +1023,92 @@ describe('reconstruct — held to a reference DEM (F13)', () => {
     expect(Math.max(...off.map(Math.abs))).toBeGreaterThan(0.02)
   })
 
+  // The same positions, all 0.5 m too high: the DEM moves the block, it does not resize it.
+  // Nothing in the photos tells a block set too high from a larger one, whose ground lies
+  // further below its cameras, so a solve given both heights meets them by its size.
+  it('keeps the size of the block when all the positions are too high', async () => {
+    const { centers, ...sc } = scene(false, { offLine: true })
+    const cameraPriors = ['c0', 'c1', 'c2'].map((uuid, i) => ({
+      uuid,
+      x: centers[i][0],
+      y: centers[i][1],
+      z: centers[i][2] + 0.5,
+      accuracyX: 1,
+      accuracyY: 1,
+      accuracyZ: 1,
+    }))
+    const out = await reconstruct({ ...sc, cameraPriors, settings: { baIterations: 25 } }, {})
+    const { sim, after } = out.summary.demHold
+    const at = new Map(out.cameras.map((cam) => [cam.uuid, applySimilarity(sim, cameraCenter(cam))]))
+    // c1 and c2 stand 4 m apart.
+    expect(Math.hypot(...at.get('c1').map((v, k) => v - at.get('c2')[k]))).toBeCloseTo(4, 2)
+    expect(Math.abs(after.median)).toBeLessThan(0.05)
+  })
+
+  // Photos without a focal length start from a guess, here twice the true one, which puts
+  // the ground twice as far below the cameras. Only the DEM's height tells it.
+  it('finds a guessed focal by the height of the DEM', async () => {
+    const f = 500,
+      size = 1000,
+      depth = 40
+    const relief = (x, y) => depth + 2 * Math.sin(x / 8) + 1.5 * Math.cos(y / 6)
+    const rng = mulberry32(23)
+    const world = Array.from({ length: 300 }, () => {
+      const x = (rng() - 0.5) * 40,
+        y = (rng() - 0.5) * 30
+      return [x, y, relief(x, y)]
+    })
+    const centers = [
+      [-6, -3],
+      [6, -3],
+      [-6, 3],
+      [6, 3],
+    ]
+    const images = centers.map(([cx, cy], i) => ({
+      uuid: `v${i}`,
+      name: `v${i}`,
+      kpStatus: 'done',
+      meta: { width: size, height: size },
+      sensorId: 's',
+      keypoints: world.map(([x, y, z]) => ({ x: size / 2 + (f * (x - cx)) / z, y: size / 2 + (f * (y - cy)) / z })),
+    }))
+    expect(resolveK(images[0].meta).source).toMatch(/^default/)
+    const pairs = []
+    for (let a = 0; a < 4; a++)
+      for (let b = a + 1; b < 4; b++) {
+        // Two views side by side without rotation: the epipolar lines run along the
+        // baseline (tx, ty), whatever the focal.
+        const tx = centers[b][0] - centers[a][0],
+          ty = centers[b][1] - centers[a][1]
+        const matches = world.map((_, i) => [i, i])
+        const F = [
+          [0, 0, ty],
+          [0, 0, -tx],
+          [-ty, tx, 0],
+        ]
+        pairs.push({ idA: `v${a}`, idB: `v${b}`, F, matches, inlierCount: world.length, status: 'done' })
+      }
+    const cameraPriors = centers.map(([x, y], i) => ({
+      uuid: `v${i}`,
+      x,
+      y,
+      z: 0,
+      accuracyX: 0.5,
+      accuracyY: 0.5,
+      accuracyZ: 0.5,
+    }))
+    const grid = buildDemHoldGrid({ x0: -40, y0: -40, x1: 40, y1: 40 }, relief, { maxSide: 161 })
+    const out = await reconstruct(
+      { images, pairs, gcps: [], cameraPriors, demHold: { grid, sigma: 0.5, reference: 'relief' } },
+      {},
+    )
+    expect(out.status).toBe('done')
+    const { after } = out.summary.demHold
+    expect(after?.nmad).toBeLessThan(0.3)
+    expect(Math.abs(after.median)).toBeLessThan(0.1)
+    for (const cam of out.cameras) expect(Math.abs(cam.K.fx / f - 1)).toBeLessThan(0.05)
+  })
+
   // The same, with the heights in no common known datum: the DEM holds the shape only,
   // the cameras keep the block's height, and no frame is handed on for placement.
   it('holds the shape only when the heights are not in one known datum', async () => {
