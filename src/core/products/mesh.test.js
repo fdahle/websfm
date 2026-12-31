@@ -569,22 +569,25 @@ describe('meshDepthBasis', () => {
 })
 
 describe('poissonHeapBytes', () => {
-  it('covers the measured heaps, the real scene within a fifth', () => {
-    // Peak heaps (MB) for the samples generateMesh sends (about one per covered leaf):
-    // smooth synthetic terrains on the 32-bit build (Chrome 156), and the quarry's dense
-    // cloud at depth 10 (the same solve run natively).
-    for (const [samples, depth, mb] of [
-      [4 ** 8, 8, 980],
-      [4 ** 9, 9, 1742],
-      [550000, 10, 2860],
-      [1477940, 10, 14117],
-    ])
-      expect(poissonHeapBytes(samples, depth)).toBeGreaterThan(mb * 2 ** 20)
-    expect(poissonHeapBytes(1477940, 10)).toBeLessThan(1.2 * 14117 * 2 ** 20)
-  })
-
-  it('grows with the samples, up to what the depth can hold', () => {
-    expect(poissonHeapBytes(2e5, 9)).toBeGreaterThan(poissonHeapBytes(1e5, 9))
-    expect(poissonHeapBytes(1e9, 8)).toBe(poissonHeapBytes(2 * 4 ** 8, 8))
+  it('covers the measured heaps, within two fifths', () => {
+    // Peak heaps (MB) of the solver in Chromium 160 over so many cells of its finest layer:
+    // spheres of 70 k to 583 k samples and terrains, clean and noisy, at depths 7 to 9.
+    for (const [cells, wide, mb] of [
+      [0.357e6, false, 811],
+      [0.426e6, false, 973],
+      [0.388e6, false, 740],
+      [0.558e6, false, 1397],
+      [1.414e6, false, 2783],
+      [1.713e6, false, 3997],
+      [1.531e6, false, 3498],
+      [0.357e6, true, 1079],
+      [0.426e6, true, 1256],
+      [0.558e6, true, 1787],
+      [1.414e6, true, 4299],
+      [1.713e6, true, 5145],
+    ]) {
+      expect(poissonHeapBytes(cells, wide)).toBeGreaterThan(mb * 2 ** 20)
+      expect(poissonHeapBytes(cells, wide)).toBeLessThan(1.4 * mb * 2 ** 20)
+    }
   })
 })

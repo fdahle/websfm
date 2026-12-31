@@ -17,6 +17,7 @@ import {
   TRIM_DENSITY_BACKOFF,
   cutToCore,
   dropSmallPieces,
+  nodesPerSample,
   planMeshTiles,
   poissonGrid,
   stitchTiles,
@@ -545,19 +546,19 @@ export function meshDepthBasis(sample, { count, spacing = 0 } = {}) {
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
 const fmt = (v) => (Math.abs(v) >= 1e-2 && Math.abs(v) < 1e4 ? v.toFixed(3) : v.toExponential(2))
 
-// The Poisson solver's peak heap (crates/mesh) for `points` input samples at `depth`: a
-// fixed part and a share per leaf the surface covers. generateMesh sends about one sample
-// per covered leaf, so it is charged per sample, at most 2·4^depth of them. A smooth
-// terrain spanning the box needs ~4 KB a sample (32-bit build, Chrome 156: 980 MB at
-// depth 8, 1,742 MB at depth 9, 2,860 MB for ~550 k samples at depth 10); a real scene
-// with walls and overhangs more octree per sample: the quarry's 1,477,940 samples at
-// depth 10 peaked at 14.5 GB (the same solve natively). Charged at the real scene's rate,
-// so a smooth one is over-counted. It decides which build runs (workers/ops/mesh.js); the
-// 32-bit one running out still falls back to the 64-bit one.
-export const POISSON_BASE_BYTES = 768 * 2 ** 20
-export const POISSON_BYTES_PER_SAMPLE = 10 * 1024
-export const poissonHeapBytes = (points, depth) =>
-  POISSON_BASE_BYTES + POISSON_BYTES_PER_SAMPLE * Math.min(points, 2 * 4 ** depth)
+// The Poisson solver's peak heap (crates/mesh) for a solve over `nodes` octree cells of the
+// finest layer (meshTiles.js nodesPerSample × the samples): a matrix row, a hash entry and a
+// box each, more with the 8-byte indices of the 64-bit build (`wide`). Samples alone do not
+// tell: a clean sphere takes 10 KB of heap a sample, a noisy one 4.5. Measured in Chromium
+// on spheres, clean and up to 3 leaves noisy, and a terrain, 0.4 to 1.7 M cells at depths 7
+// to 9: 2,000 to 2,630 bytes a cell on the 32-bit build, 3,050 to 3,360 on the 64-bit one.
+// It decides which build runs (workers/ops/mesh.js) and when a solve is tiled; the 32-bit
+// one running out still falls back to the 64-bit one.
+const POISSON_BASE_BYTES = 64 * 2 ** 20
+const POISSON_BYTES_PER_NODE = 2600
+const POISSON_BYTES_PER_NODE_WIDE = 3400
+export const poissonHeapBytes = (nodes, wide = false) =>
+  POISSON_BASE_BYTES + (wide ? POISSON_BYTES_PER_NODE_WIDE : POISSON_BYTES_PER_NODE) * nodes
 
 // The solve in tiles (meshTiles.js), in three steps so the tiles can run on several
 // workers (workers/ops/mesh.js meshPrepare / meshTile / meshFinish): tileShare (what a tile
@@ -568,10 +569,10 @@ export const poissonHeapBytes = (points, depth) =>
 // parseMeshBuffer's shape plus summed stats and { count, seamEdges, openSeamEdges,
 // medianSupport } as `summary`.
 export function tileShare(ctx, onLog = () => {}) {
-  const { sub, grid, tiling, solveArgs } = ctx
+  const { sub, grid, tiling, solveArgs, nodeShare } = ctx
   onLog(
     `Mesh: one solve over ${(sub.pos.length / 3).toLocaleString('en')} samples would need ≈ ` +
-      `${(poissonHeapBytes(sub.pos.length / 3, solveArgs.depth) / 2 ** 30).toFixed(1)} GB — solving in ` +
+      `${(ctx.heapBytes / 2 ** 30).toFixed(1)} GB — solving in ` +
       `${tiling.tiles.length} tiles (up to ${Math.max(...tiling.tiles.map((t) => t.samples)).toLocaleString('en')} ` +
       `samples each, ${tiling.overlap} leaves of overlap, along ${'xyz'[tiling.axes[0]]}/${'xyz'[tiling.axes[1]]})`,
     'info',
@@ -580,7 +581,7 @@ export function tileShare(ctx, onLog = () => {}) {
   // Every tile trims against the whole scene's median support, as one solve would.
   const medianSupport =
     solveArgs.densityRatio > 0 ? supportMedian(sub.pos, sub.wgt, grid.leaf * 2 ** TRIM_DENSITY_BACKOFF) : 0
-  return { sub, grid, tiling, solveArgs, medianSupport }
+  return { sub, grid, tiling, solveArgs, medianSupport, nodeShare }
 }
 
 // Tile `i` of `share` as a task a worker solves on its own: the tile's samples (its core
@@ -880,12 +881,16 @@ export function prepareMesh(dense, settings = {}, onLog = () => {}) {
 
   const solveArgs = { depth, screening: cfg.screening, trimDist, densityRatio, holeAreaRatio, minComponentShare }
   const grid = poissonGrid(sub.pos, depth)
+  // One solve runs on the 64-bit build where it has more than a 32-bit heap to itself; the
+  // tiles are planned for the 32-bit one, which is faster.
+  const nodeShare = nodesPerSample(sub.pos, grid)
+  const heapBytes = poissonHeapBytes(nodeShare * inCount, cfg.oneSolveBytes > 2 ** 32)
   const tiling =
-    cfg.tiles === 'off'
+    cfg.tiles === 'off' || heapBytes <= cfg.oneSolveBytes
       ? null
-      : planMeshTiles(sub.pos, depth, grid, {
-          heapFor: poissonHeapBytes,
-          oneSolveBytes: cfg.oneSolveBytes,
+      : planMeshTiles(sub.pos, grid, {
+          heapFor: (samples) => poissonHeapBytes(nodeShare * samples),
+          oneSolveBytes: 0, // it does not fit
           heapTarget: cfg.tileHeapBytes,
           overlapCells: cfg.tileOverlapCells,
         })
@@ -907,6 +912,8 @@ export function prepareMesh(dense, settings = {}, onLog = () => {}) {
     trimDist,
     solveArgs,
     grid,
+    nodeShare,
+    heapBytes,
     tiling,
   }
 }

@@ -11,8 +11,8 @@
 // No simd128: the `wide` crate under nalgebra assumes wasm32 when SIMD is on, and the
 // solver gains nothing from it (Poisson 100 k points: 26.0 s without, 25.2 s with).
 import { spawnSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const lock = readFileSync('crates/Cargo.lock', 'utf8')
@@ -31,6 +31,14 @@ const bindgen = candidates.find((bin) => versionOf(bin) === version)
 if (!bindgen) {
   console.error(`build-wasm64: no wasm-bindgen ${version} (cargo install wasm-bindgen-cli --version ${version})`)
   process.exit(1)
+}
+
+// A solve that runs out of memory leaves its heap full for good; `__wbg_reset_state` in the
+// loader starts the module afresh (workers/ops/mesh.js).
+const RESET = '--experimental-reset-state-function'
+const bind = (out, wasm) => {
+  const gen = spawnSync(bindgen, ['--target', 'web', RESET, '--out-dir', out, wasm], { stdio: 'inherit' })
+  if (gen.status !== 0) process.exit(gen.status ?? 1)
 }
 
 for (const crate of ['mesh']) {
@@ -52,7 +60,12 @@ for (const crate of ['mesh']) {
   )
   if (build.status !== 0) process.exit(build.status ?? 1)
   const wasm = `crates/target/wasm64-unknown-unknown/release/${crate}.wasm`
-  const gen = spawnSync(bindgen, ['--target', 'web', '--out-dir', out, wasm], { stdio: 'inherit' })
-  if (gen.status !== 0) process.exit(gen.status ?? 1)
+  bind(out, wasm)
   rmSync(`${out}/.gitignore`, { force: true })
+  // wasm-pack takes no such flag, so the 32-bit build gets its loader from here, for the same
+  // module (wasm-pack has built it just before).
+  const tmp = mkdtempSync(join(tmpdir(), 'wasm-bindgen-'))
+  bind(tmp, `crates/target/wasm32-unknown-unknown/release/${crate}.wasm`)
+  for (const file of [`${crate}.js`, `${crate}.d.ts`]) copyFileSync(join(tmp, file), `src/wasm/${crate}/${file}`)
+  rmSync(tmp, { recursive: true })
 }

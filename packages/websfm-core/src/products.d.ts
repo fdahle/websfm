@@ -150,8 +150,8 @@ export interface MeshOptions extends Omit<RunOptions, 'scene'> {
   /** The depth of the octree, instead of `quality`. */
   depth?: number
   maxTriangles?: number
-  /** Cut off the surface where the cloud has few points. */
-  trim?: number
+  /** Cut off the surface where the cloud has few points. Default 'gentle'. */
+  trim?: 'off' | 'gentle' | 'strong'
   fillHoles?: boolean
   removeFloaters?: boolean
   region?: Region | null

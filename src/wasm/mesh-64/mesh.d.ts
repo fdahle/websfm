@@ -57,6 +57,8 @@ export class PoissonMesher {
     stats(): Float64Array;
 }
 
+export function __wbg_reset_state(): void;
+
 /**
  * Why the solver last panicked ("" if it never did), for the error the caller reports.
  */

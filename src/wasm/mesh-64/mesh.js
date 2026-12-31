@@ -18,7 +18,9 @@ export class PoissonMesher {
     static __wrap(ptr) {
         const obj = Object.create(PoissonMesher.prototype);
         obj.__wbg_ptr = ptr;
-        PoissonMesherFinalization.register(obj, obj.__wbg_ptr, obj);
+        Object.defineProperty(obj, '__wbg_inst', { value: __wbg_instance_id, writable: true });
+
+        PoissonMesherFinalization.register(obj, { ptr, instance: __wbg_instance_id }, obj);
         return obj;
     }
     __destroy_into_raw() {
@@ -29,7 +31,9 @@ export class PoissonMesher {
     }
     free() {
         const ptr = this.__destroy_into_raw();
+        __wbg_call_guard();
         wasm.__wbg_poissonmesher_free(ptr, 0);
+
     }
     /**
      * Build the multigrid octree + vector field (no layer solved yet). `pos`/`nrm` are
@@ -51,7 +55,9 @@ export class PoissonMesher {
         const len1 = WASM_VECTOR_LEN;
         const ptr2 = passArrayF32ToWasm0(wgt, wasm.__wbindgen_malloc);
         const len2 = WASM_VECTOR_LEN;
-        const ret = wasm.poissonmesher_build(ptr0, len0, ptr1, len1, ptr2, len2, max_depth, screening);
+        let ret;
+        __wbg_call_guard();
+        ret = wasm.poissonmesher_build(ptr0, len0, ptr1, len1, ptr2, len2, max_depth, screening);
         return PoissonMesher.__wrap(ret);
     }
     /**
@@ -77,7 +83,9 @@ export class PoissonMesher {
         const len2 = WASM_VECTOR_LEN;
         const ptr3 = passArrayF64ToWasm0(grid, wasm.__wbindgen_malloc);
         const len3 = WASM_VECTOR_LEN;
-        const ret = wasm.poissonmesher_build_on_grid(ptr0, len0, ptr1, len1, ptr2, len2, max_depth, screening, ptr3, len3);
+        let ret;
+        __wbg_call_guard();
+        ret = wasm.poissonmesher_build_on_grid(ptr0, len0, ptr1, len1, ptr2, len2, max_depth, screening, ptr3, len3);
         return PoissonMesher.__wrap(ret);
     }
     /**
@@ -92,7 +100,12 @@ export class PoissonMesher {
      * @returns {Uint8Array}
      */
     finish(trim_dist, density_ratio, hole_area_ratio, min_component_share, median_support) {
-        const ret = wasm.poissonmesher_finish(this.__wbg_ptr, trim_dist, density_ratio, hole_area_ratio, min_component_share, median_support);
+        if (this.__wbg_inst !== undefined && this.__wbg_inst !== __wbg_instance_id) {
+            throw new Error('Invalid stale object from previous Wasm instance');
+        }
+        let ret;
+        __wbg_call_guard();
+        ret = wasm.poissonmesher_finish(this.__wbg_ptr, trim_dist, density_ratio, hole_area_ratio, min_component_share, median_support);
         var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
         wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
         return v1;
@@ -103,7 +116,12 @@ export class PoissonMesher {
      * @returns {number}
      */
     num_layers() {
-        const ret = wasm.poissonmesher_num_layers(this.__wbg_ptr);
+        if (this.__wbg_inst !== undefined && this.__wbg_inst !== __wbg_instance_id) {
+            throw new Error('Invalid stale object from previous Wasm instance');
+        }
+        let ret;
+        __wbg_call_guard();
+        ret = wasm.poissonmesher_num_layers(this.__wbg_ptr);
         return ret;
     }
     /**
@@ -112,7 +130,12 @@ export class PoissonMesher {
      * @returns {boolean}
      */
     solve_step() {
-        const ret = wasm.poissonmesher_solve_step(this.__wbg_ptr);
+        if (this.__wbg_inst !== undefined && this.__wbg_inst !== __wbg_instance_id) {
+            throw new Error('Invalid stale object from previous Wasm instance');
+        }
+        let ret;
+        __wbg_call_guard();
+        ret = wasm.poissonmesher_solve_step(this.__wbg_ptr);
         return ret !== 0;
     }
     /**
@@ -120,13 +143,31 @@ export class PoissonMesher {
      * @returns {Float64Array}
      */
     stats() {
-        const ret = wasm.poissonmesher_stats(this.__wbg_ptr);
+        if (this.__wbg_inst !== undefined && this.__wbg_inst !== __wbg_instance_id) {
+            throw new Error('Invalid stale object from previous Wasm instance');
+        }
+        let ret;
+        __wbg_call_guard();
+        ret = wasm.poissonmesher_stats(this.__wbg_ptr);
         var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
         wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
         return v1;
     }
 }
 if (Symbol.dispose) PoissonMesher.prototype[Symbol.dispose] = PoissonMesher.prototype.free;
+
+export function __wbg_reset_state () {
+    __wbg_instance_id++;
+    cachedFloat32ArrayMemory0 = null;
+    cachedFloat64ArrayMemory0 = null;
+    cachedUint8ArrayMemory0 = null;
+    if (typeof numBytesDecoded !== 'undefined') numBytesDecoded = 0;
+    if (typeof WASM_VECTOR_LEN !== 'undefined') WASM_VECTOR_LEN = 0;
+    __wbg_reinit_scheduled = false;
+    wasmInstance = new WebAssembly.Instance(wasmModule, __wbg_get_imports());
+    wasm = wasmInstance.exports;
+    wasm.__wbindgen_start();
+}
 
 /**
  * Why the solver last panicked ("" if it never did), for the error the caller reports.
@@ -136,11 +177,14 @@ export function last_panic() {
     let deferred1_0;
     let deferred1_1;
     try {
-        const ret = wasm.last_panic();
+        let ret;
+        __wbg_call_guard();
+        ret = wasm.last_panic();
         deferred1_0 = ret[0];
         deferred1_1 = ret[1];
         return getStringFromWasm0(ret[0], ret[1]);
     } finally {
+        __wbg_call_guard();
         wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
     }
 }
@@ -167,7 +211,9 @@ export function poisson_mesh(pos, nrm, max_depth, screening, trim_dist) {
     const len0 = WASM_VECTOR_LEN;
     const ptr1 = passArrayF32ToWasm0(nrm, wasm.__wbindgen_malloc);
     const len1 = WASM_VECTOR_LEN;
-    const ret = wasm.poisson_mesh(ptr0, len0, ptr1, len1, max_depth, screening, trim_dist);
+    let ret;
+    __wbg_call_guard();
+    ret = wasm.poisson_mesh(ptr0, len0, ptr1, len1, max_depth, screening, trim_dist);
     var v3 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
     wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
     return v3;
@@ -194,9 +240,20 @@ function __wbg_get_imports() {
     };
 }
 
+function __wbg_call_guard() {
+    if (__wbg_reinit_scheduled) {
+        __wbg_reset_state();
+        return;
+    }
+}
+
+
+let __wbg_instance_id = 0;
 const PoissonMesherFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
-    : new FinalizationRegistry(ptr => wasm.__wbg_poissonmesher_free(ptr, 1));
+    : new FinalizationRegistry(({ ptr, instance }) => {
+    if (instance === __wbg_instance_id) wasm.__wbg_poissonmesher_free(ptr, 1);
+});
 
 function getArrayF64FromWasm0(ptr, len) {
 
@@ -249,6 +306,8 @@ function passArrayF64ToWasm0(arg, malloc) {
     WASM_VECTOR_LEN = arg.length;
     return ptr;
 }
+
+let __wbg_reinit_scheduled = false;
 
 let cachedTextDecoder = new TextDecoder('utf-8', { ignoreBOM: true, fatal: true });
 cachedTextDecoder.decode();

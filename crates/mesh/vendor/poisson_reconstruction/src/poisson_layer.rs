@@ -47,6 +47,32 @@ impl PoissonLayer {
 }
 
 impl PoissonLayer {
+    /// About how many entries the layer's matrix has (one per node and node within ±2 of
+    /// it), with 2 % to spare: counted on every 64th node, on all of a small layer.
+    /// (Vendored patch.)
+    fn expected_entries(&self) -> usize {
+        let step = if self.ordered_nodes.len() < 4096 { 1 } else { 64 };
+        let mut counted = 0usize;
+        let mut entries = 0usize;
+        for node in self.ordered_nodes.iter().step_by(step) {
+            counted += 1;
+            for i in -2..=2 {
+                for j in -2..=2 {
+                    for k in -2..=2 {
+                        if self.grid_node_idx.contains_key(&(node + vector![i, j, k])) {
+                            entries += 1;
+                        }
+                    }
+                }
+            }
+        }
+        if step == 1 {
+            return entries;
+        }
+        let per_node = entries as f64 / counted as f64;
+        (per_node * 1.02 * self.ordered_nodes.len() as f64) as usize
+    }
+
     pub fn from_points(
         points: &[Point3<Real>],
         grid_origin: Point3<Real>,
@@ -199,8 +225,14 @@ impl PoissonLayer {
         // COO triplet list and converted: at depth 8 that was 51 M triplets (~1.2 GB)
         // plus a full CSC copy, the solve's peak memory, and ~3 s of sorting.
         let mut col_offsets: Vec<usize> = Vec::with_capacity(num_nodes + 1);
-        let mut row_indices: Vec<usize> = Vec::new();
-        let mut values: Vec<Real> = Vec::new();
+        // Room for the whole matrix at once. (Vendored patch.) Grown by doubling, the two
+        // arrays held up to twice the matrix, and the old copy beside the new while they
+        // grew: a sphere at depth 8 (1.4 M nodes) peaked at 6.8 GB, and just past 2^27
+        // entries the values wanted 2 GiB in one piece, which no 32-bit build can allocate
+        // ("capacity overflow"). Entries per node vary little, so every 64th node tells.
+        let expected = my_layer.expected_entries();
+        let mut row_indices: Vec<usize> = Vec::with_capacity(expected);
+        let mut values: Vec<Real> = Vec::with_capacity(expected);
         col_offsets.push(0);
         let mut row: Vec<(usize, Real)> = Vec::with_capacity(125);
         let screen_factor =

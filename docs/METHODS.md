@@ -2414,7 +2414,9 @@ cleanup below is part of the method.
   the sample spacing from the input: extrapolated sheets, not a speck's shell.
 - **Colour**: from the nearest dense-cloud voxel, then a leaf-sized grid, else gray.
 - **Tiles** (`tiles: auto`, `core/products/meshTiles.js`): a scene whose solve would not fit
-  one heap (projected 768 MB + 10 KB a sample; ~12 GiB with Memory64) is solved in tiles on
+  one heap (projected from the finest layer's octree cells, those within two of a sample's,
+  counted around 400 samples: 2.6 KB a cell, 3.4 KB with Memory64, where a solve may take
+  ~12 GiB) is solved in tiles on
   a 2-D grid over its two longest axes, each ≤ 3 GiB of samples plus ≥ 12 leaves of overlap
   (the trim's support cell is 4 leaves and reaches 2 cells, plus a cell of rounding). Every
   tile is solved on the scene's own leaf grid (`build_on_grid`), so neighbouring tiles put
@@ -2442,7 +2444,8 @@ cleanup below is part of the method.
   restructured without changing the system: the coarse-layer screening term uses the coarser
   solution evaluated once per sample, gradient terms come from tables keyed by integer
   lattice offset, and the coarse-layer gradient term prolongs the coarser solution with the
-  exact B-spline refinement (`B_{2w} = Σ [1,3,3,1]/8 · B_w` per axis). The coefficients
+  exact B-spline refinement (`B_{2w} = Σ [1,3,3,1]/8 · B_w` per axis). The matrix's size is
+  told from every 64th cell and reserved at once, so its arrays never double. The coefficients
   agree with the original to 10⁻¹² relative, at about 15× the speed.
 
 ### 8.6 Point-cloud, mesh and raster tools

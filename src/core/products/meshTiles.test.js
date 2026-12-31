@@ -4,12 +4,13 @@
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { beforeAll, describe, expect, it } from 'vitest'
-import initMesh, { PoissonMesher } from '../../wasm/mesh/mesh.js'
-import { POISSON_BASE_BYTES, POISSON_BYTES_PER_SAMPLE, generateMesh, parseMeshBuffer } from './mesh.js'
+import initMesh, { PoissonMesher, __wbg_reset_state } from '../../wasm/mesh/mesh.js'
+import { generateMesh, parseMeshBuffer, poissonHeapBytes } from './mesh.js'
 import {
   TRIM_DENSITY_BACKOFF,
   cutToCore,
   dropSmallPieces,
+  nodesPerSample,
   planMeshTiles,
   poissonGrid,
   stitchTiles,
@@ -117,7 +118,7 @@ describe('tiled Poisson', () => {
     const grid = poissonGrid(sub.pos, DEPTH)
     const g = [...grid.origin, grid.leaf]
     // A heap model of one byte a sample: force four tiles.
-    const plan = planMeshTiles(sub.pos, DEPTH, grid, {
+    const plan = planMeshTiles(sub.pos, grid, {
       heapFor: (n) => n,
       oneSolveBytes: sub.pos.length / 3 - 1,
       heapTarget: Math.ceil(sub.pos.length / 3 / 3),
@@ -236,7 +237,7 @@ describe('generateMesh in tiles', () => {
     const tiled = generateMesh(dense, poissonFn, {
       ...base,
       oneSolveBytes: 1,
-      tileHeapBytes: POISSON_BASE_BYTES + POISSON_BYTES_PER_SAMPLE * 1200,
+      tileHeapBytes: poissonHeapBytes(21000), // 1,200 samples a tile
     })
     const [o1, o2] = [openEdges(whole.idx), openEdges(tiled.idx)]
     expect(tiled.summary.tiles.count).toBeGreaterThanOrEqual(4)
@@ -245,5 +246,68 @@ describe('generateMesh in tiles', () => {
     // Open edges: the surface's own borders (the holes, the scene's edge) in both; the
     // tiles add some where a hole crosses a seam (measured 759 vs 692, 12 tiles).
     expect(o2 - o1).toBeLessThan(0.15 * o1)
+  })
+})
+
+// One sample per leaf of a sphere of diameter 2, up to `noise` leaves off its surface.
+function sphere(depth, noise = 0) {
+  let s = 7
+  const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32
+  const leaf = 2 / 2 ** depth
+  const pos = [],
+    nrm = [],
+    seen = new Set()
+  for (let i = 0; i < 40 * 4 ** depth; i++) {
+    const z = 2 * rnd() - 1,
+      a = 2 * Math.PI * rnd(),
+      r = Math.sqrt(1 - z * z)
+    const n = [r * Math.cos(a), r * Math.sin(a), z]
+    const far = 1 + noise * leaf * (2 * rnd() - 1)
+    const p = n.map((v) => v * far)
+    const key = p.map((v) => Math.floor(v / leaf)).join()
+    if (seen.has(key)) continue
+    seen.add(key)
+    pos.push(...p)
+    nrm.push(...n)
+  }
+  return { pos: Float32Array.from(pos), nrm: Float32Array.from(nrm) }
+}
+
+describe('the cells a solve works on', () => {
+  it.each([
+    ['a terrain', () => terrain(4000)],
+    ['a clean sphere', () => sphere(5)],
+    ['a noisy sphere', () => sphere(5, 3)],
+  ])('are counted right for %s', (_, make) => {
+    const { pos } = make()
+    const grid = poissonGrid(pos, 5)
+    const cells = new Set()
+    for (let i = 0; i < pos.length; i += 3) {
+      const c = [0, 1, 2].map((k) => Math.floor((pos[i + k] - grid.origin[k]) / grid.leaf))
+      for (let a = -2; a <= 2; a++)
+        for (let b = -2; b <= 2; b++) for (let d = -2; d <= 2; d++) cells.add(`${c[0] + a},${c[1] + b},${c[2] + d}`)
+    }
+    const n = pos.length / 3
+    expect(nodesPerSample(pos, grid, n) * n).toBeCloseTo(cells.size, 4)
+    expect(Math.abs((nodesPerSample(pos, grid) * n) / cells.size - 1)).toBeLessThan(0.05)
+  })
+
+  // A sphere covers about 4.5 leaves for every 4^depth, a terrain 1.2: the samples of an
+  // object seen from all round are no error to be capped.
+  it('give the heap that an object seen from all round takes', async () => {
+    const wasm = await initMesh()
+    const { pos, nrm } = sphere(6)
+    expect(pos.length / 3).toBeGreaterThan(4 * 4 ** 6)
+    __wbg_reset_state()
+    const fresh = await initMesh() // the module as it is after the reset
+    expect(fresh.memory).not.toBe(wasm.memory)
+    const m = PoissonMesher.build(pos, nrm, new Float32Array(0), 6, 4)
+    for (let L = m.num_layers(), i = 0; i < L; i++) m.solve_step()
+    m.finish(0, 0.1, 0.05, 0, 0)
+    m.free()
+    const heap = fresh.memory.buffer.byteLength
+    const said = poissonHeapBytes((nodesPerSample(pos, poissonGrid(pos, 6)) * pos.length) / 3)
+    expect(said).toBeGreaterThan(heap)
+    expect(said).toBeLessThan(1.8 * heap)
   })
 })

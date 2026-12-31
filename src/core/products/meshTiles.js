@@ -39,6 +39,49 @@ export function poissonGrid(pos, depth) {
 
 const cellOf = (v, o, leaf) => Math.floor((v - o) / leaf)
 
+// Octree cells the solver works on for each sample of `pos`, on `grid`: every cell within two
+// of a sample's (crates/mesh PoissonLayer::from_points), shared between the samples near it.
+// About 5 on a clean surface, under 2 in a noisy or layered one, whatever its shape. Told from
+// `probes` samples: each counts its 125 cells, each cell divided by the samples that have it.
+export function nodesPerSample(pos, grid, probes = 400) {
+  const n = pos.length / 3
+  if (!(n > 0)) return 0
+  const { origin, leaf } = grid
+  const REACH = 2
+  const side = 2 * REACH + 1 // cells a sample has, along an axis
+  const wide = 2 * side - 1 // cells whose samples can share them
+  let span = 0
+  for (let i = 0; i < pos.length; i++) span = Math.max(span, cellOf(pos[i], origin[i % 3], leaf))
+  const dim = span + 4 * REACH + 2
+  const cell = (i, k) => cellOf(pos[3 * i + k], origin[k], leaf) + 2 * REACH
+  const key = (x, y, z) => (x * dim + y) * dim + z
+  const count = createCellIndex(n)
+  for (let i = 0; i < n; i++) {
+    const k = key(cell(i, 0), cell(i, 1), cell(i, 2))
+    count.set(k, count.get(k, 0) + 1)
+  }
+  const m = Math.min(n, probes)
+  const near = new Float64Array(wide ** 3)
+  let nodes = 0
+  for (let p = 0; p < m; p++) {
+    const i = Math.floor(((p + 0.5) * n) / m)
+    const [x, y, z] = [cell(i, 0), cell(i, 1), cell(i, 2)]
+    for (let a = 0, at = 0; a < wide; a++)
+      for (let b = 0; b < wide; b++)
+        for (let c = 0; c < wide; c++) near[at++] = count.get(key(x + a - 4, y + b - 4, z + c - 4), 0)
+    for (let a = 0; a < side; a++)
+      for (let b = 0; b < side; b++)
+        for (let c = 0; c < side; c++) {
+          let sharing = 0
+          for (let u = a; u < a + side; u++)
+            for (let v = b; v < b + side; v++)
+              for (let w = c; w < c + side; w++) sharing += near[(u * wide + v) * wide + w]
+          nodes += 1 / sharing
+        }
+  }
+  return nodes / m
+}
+
 // Cut points along one axis that split `cells` (sorted cell indices) into `k` parts of
 // about equal count, as cell boundaries (a part is [cut[i], cut[i+1])).
 function quantileCuts(cells, k) {
@@ -51,14 +94,14 @@ function quantileCuts(cells, k) {
 }
 
 /**
- * The tiles for `pos` (samples, relative coordinates) at `depth` on `grid`, or null when
- * one solve fits: `heapFor(samples, depth)` (bytes) above `oneSolveBytes` tiles, each tile
+ * The tiles for `pos` (samples, relative coordinates) on `grid`, or null when
+ * one solve fits: `heapFor(samples)` (bytes) above `oneSolveBytes` tiles, each tile
  * planned to `heapTarget` with its overlap. `overlapCells` is the least overlap.
  * Returns { axes: [a, b], overlap, tiles: [{ core: { a0, a1, b0, b1 }, samples }] }.
  */
-export function planMeshTiles(pos, depth, grid, { heapFor, oneSolveBytes, heapTarget, overlapCells = 8 }) {
+export function planMeshTiles(pos, grid, { heapFor, oneSolveBytes, heapTarget, overlapCells = 8 }) {
   const n = pos.length / 3
-  if (!(n > 0) || heapFor(n, depth) <= oneSolveBytes) return null
+  if (!(n > 0) || heapFor(n) <= oneSolveBytes) return null
   const ext = [0, 1, 2].map((k) => grid.hi[k] - grid.lo[k])
   const order = [0, 1, 2].sort((p, q) => ext[q] - ext[p])
   const [a, b] = [order[0], order[1]]
@@ -70,7 +113,7 @@ export function planMeshTiles(pos, depth, grid, { heapFor, oneSolveBytes, heapTa
     cb[i] = cellOf(pos[3 * i + b], origin[b], leaf)
   }
   const sortedA = Int32Array.from(ca).sort()
-  for (let tiles = Math.ceil(heapFor(n, depth) / heapTarget); tiles <= 4096; tiles = Math.ceil(tiles * 1.5)) {
+  for (let tiles = Math.ceil(heapFor(n) / heapTarget); tiles <= 4096; tiles = Math.ceil(tiles * 1.5)) {
     const na = Math.max(1, Math.round(Math.sqrt((tiles * ext[a]) / Math.max(ext[b], 1e-12))))
     const nb = Math.max(1, Math.ceil(tiles / na))
     const cutsA = quantileCuts(sortedA, na)
@@ -97,7 +140,7 @@ export function planMeshTiles(pos, depth, grid, { heapFor, oneSolveBytes, heapTa
       const { a0, a1, b0, b1 } = t.core
       for (let s = 0; s < n; s++)
         if (ca[s] >= a0 - ov && ca[s] < a1 + ov && cb[s] >= b0 - ov && cb[s] < b1 + ov) t.samples++
-      if (heapFor(t.samples, depth) > heapTarget) fits = false
+      if (heapFor(t.samples) > heapTarget) fits = false
     }
     if (fits) return { axes: [a, b], overlap: ov, tiles: out.filter((t) => t.samples > 0) }
   }

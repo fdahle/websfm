@@ -11,6 +11,7 @@ import {
   ORTHO_PRESETS,
   TEXTURE_PRESETS,
 } from '../../../src/core/defaults.user.js'
+import { MESH_TUNING } from '../../../src/core/tuning.js'
 import { demRunSettings, meshRunSettings, orthoRunSettings, textureRunSettings } from '../../../src/core/runSettings.js'
 import { stageDemPoints } from '../../../src/core/products/dem.js'
 import { frameFromSpec } from '../../../src/core/products/frameSpec.js'
@@ -290,6 +291,7 @@ export async function buildMesh(cloud, options = {}) {
   const src = cloudOf(cloud)
   if (!src.nrm) throw new TypeError('buildMesh needs the normals of the cloud')
   const { quality, depth, maxTriangles, trim, fillHoles, removeFloaters, region, settings = {}, memoryMB } = options
+  choice(trim, MESH_TUNING.trimRatio, 'trim')
   const runtime = runtimeOf({ memoryMB })
   const { texture: _texture, ...run } = meshRunSettings(
     {

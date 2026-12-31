@@ -13,6 +13,7 @@ import {
   parseMeshBuffer,
   parseMeshStats,
 } from '../../core/products/mesh.js'
+import { nodesPerSample, poissonGrid } from '../../core/products/meshTiles.js'
 import { markNeedsLowerQuality, solverOutOfMemory } from '../../core/products/meshQuality.js'
 import { bigArrayCaps } from '../../core/bigArray.js'
 import { msg } from '../../core/i18n/msg.js'
@@ -35,8 +36,8 @@ const EXTRACT_SHARE = 0.4 // × the finest layer's cost
 // octree in a finally. Returns { bytes, stats } (stats: crates/mesh `MeshStats`).
 // `wasm` is the module of the build that runs it (32- or 64-bit). A panic aborts the solve
 // as a bare `RuntimeError: unreachable`; the error then carries the crate's own message
-// (`last_panic`). After a trap the mesher is still marked borrowed and free() throws: that
-// must not hide the error that matters.
+// (`last_panic`, also as `err.panic`), and the module starts afresh: what the solve held
+// stays in its heap for good, so the next one, however small, could run out too.
 // A tile of a tiled solve (`grid`, `tile`: core/products/meshTiles.js) is built on the
 // scene's grid, trims against the scene's `medianSupport` (0: its own samples'), and its
 // progress is its share of the whole bar.
@@ -85,15 +86,15 @@ function stagedPoisson(emit, wasm) {
       progress(n + 1, n + 1, msg('progress.label.surfaceExtracted'), 1)
       return { bytes, stats }
     } catch (err) {
-      const why = err instanceof WebAssembly.RuntimeError ? wasm.last_panic?.() : ''
-      if (why) err.message = `${err.message} (${why})`
+      if (err instanceof WebAssembly.RuntimeError) {
+        err.panic = wasm.last_panic()
+        if (err.panic) err.message = `${err.message} (${err.panic})`
+        mesher = null // it goes with the heap
+        wasm.__wbg_reset_state()
+      }
       throw err
     } finally {
-      try {
-        mesher?.free()
-      } catch {
-        /* a trapped mesher stays borrowed; the instance is dropped below */
-      }
+      mesher?.free()
     }
   }
 }
@@ -112,12 +113,9 @@ const HEAP64_BYTES = 12 * 2 ** 30
 // (src/wasm/mesh-64, heap up to 16 GiB) where the browser has Memory64. The 64-bit one is
 // ~17 % slower (Poisson 100 k points 30.2 vs 25.6 s, Chrome 156), so it runs only a solve
 // whose projected heap (core/products/mesh.js poissonHeapBytes) passes the 32-bit heap, or
-// one the 32-bit build ran out of memory on. A trap leaves a wasm instance unusable, so
-// after one this worker keeps to the 64-bit build (and the store starts every mesh run on
-// fresh workers). Without Memory64 the error asks for a lower mesh quality
-// (meshQuality.js). Past the 64-bit heap too, the error says so with the numbers: the
-// quarry's 208 M-point cloud at depth 10 needs 14.5 GB (natively), more than the 16 GiB
-// heap holds once the allocator's growth is counted (tiled Poisson, plan D5, is the fix).
+// one the 32-bit build ran out of memory on; the run then keeps to the 64-bit build, since
+// its other tiles are about as large. Without Memory64 the error asks for a lower mesh quality
+// (meshQuality.js). Past the 64-bit heap too, the error says so with the numbers.
 export function makeMeshOps() {
   let initPromise = null
   const ensureWasm = () => (initPromise ??= init())
@@ -132,8 +130,11 @@ export function makeMeshOps() {
   // The solver for one generateMesh call: picks the build when the solve's size is known.
   function poissonFor(emit, wasm64) {
     return (args) => {
-      const need = poissonHeapBytes(args.pos.length / 3, args.depth)
-      const big = !!wasm64 && (broken32 || need > HEAP32_BYTES)
+      const [ox, oy, oz, leaf] = args.grid ?? []
+      const grid = args.grid ? { origin: [ox, oy, oz], leaf } : poissonGrid(args.pos, args.depth)
+      const nodes = nodesPerSample(args.pos, grid) * (args.pos.length / 3)
+      const big = !!wasm64 && (broken32 || poissonHeapBytes(nodes) > HEAP32_BYTES)
+      const need = poissonHeapBytes(nodes, big)
       if (wasm64) {
         emit('log', [
           `Mesh: ${args.tile ? `tile ${args.tile.index + 1}/${args.tile.count} ` : ''}Poisson heap ≈ ` +
@@ -147,7 +148,7 @@ export function makeMeshOps() {
         try {
           return stagedPoisson(emit, wasm64)(args)
         } catch (err) {
-          if (!(err instanceof WebAssembly.RuntimeError) || !solverOutOfMemory(wasm64.last_panic())) throw err
+          if (!(err instanceof WebAssembly.RuntimeError) || !solverOutOfMemory(err.panic)) throw err
           throw new Error(
             `the Poisson solve needs more memory than the 16 GB a 64-bit WebAssembly module holds ` +
               `(≈ ${(need / 2 ** 30).toFixed(1)} GB projected, ${(args.pos.length / 3).toLocaleString('en')} samples at ` +
@@ -161,7 +162,7 @@ export function makeMeshOps() {
         return stagedPoisson(emit, mesh32)(args)
       } catch (err) {
         // Any other panic is a bug that the other build would only repeat.
-        if (!(err instanceof WebAssembly.RuntimeError) || !solverOutOfMemory(mesh32.last_panic())) throw err
+        if (!(err instanceof WebAssembly.RuntimeError) || !solverOutOfMemory(err.panic)) throw err
         if (!wasm64) throw markNeedsLowerQuality(err, args.depth)
         broken32 = true
         emit('log', [

@@ -219,6 +219,7 @@ it('says what is wrong with its input', async () => {
   await expect(buildDem({ cloud, model }, { fill: 'linear' })).rejects.toThrow("fill is 'none'")
   await expect(buildMesh({ ...cloud, normals: null })).rejects.toThrow('normals')
   await expect(buildMesh(cloud, { quality: 'best' })).rejects.toThrow("quality is 'low'")
+  await expect(buildMesh(cloud, { trim: 0.1 })).rejects.toThrow("trim is 'off', 'gentle', 'strong'")
   await expect(buildOrthophoto({ surface: {}, maps, model })).rejects.toThrow('surface is a DEM')
   expect(() => classifyPoints({ cloud, model }, { georeference: null })).toThrow('real metres')
 })

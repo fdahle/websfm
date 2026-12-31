@@ -293,7 +293,7 @@ export function createMeshRun({
     if (prep.mesh) return prep
     const { share, tiles: n } = prep
     const tiles = share.tiling.tiles
-    const perTile = poissonHeapBytes(Math.max(...tiles.map((t) => t.samples)), share.solveArgs.depth)
+    const perTile = poissonHeapBytes(Math.max(...tiles.map((t) => t.samples)) * share.nodeShare)
     const budget = settings.ramBudgetBytes > 0 ? settings.ramBudgetBytes : DEFAULT_BUDGET_BYTES
     // The tiles plan with the budget less what the tab already holds (the project's
     // clouds, worker 0's copy of the input): each solve's wasm heap keeps its high-water
