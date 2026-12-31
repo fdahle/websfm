@@ -7,6 +7,7 @@ import { trackPersistence, persistenceLock, ignoreMissing } from '../persistence
 import {
   getProjectDir,
   getRoot,
+  isStorageFull,
   projectRoots,
   readJson,
   readJsonDocument,
@@ -102,9 +103,36 @@ export async function listStoredProjects() {
 
 // The project store tracks the complete locked read/merge/write transaction.
 // Retrying a bare index snapshot would overwrite edits from another tab.
+// On a full storage the list could not say that a project was deleted or moved to a folder,
+// the ways out of it: INDEX_RESERVE is a file that gives up its room then.
+const INDEX_RESERVE = 'index.reserve'
+const RESERVE_BYTES = 64 * 1024
 export async function writeIndex(data) {
   const root = await getRoot()
-  await writeJson(root, 'index.json', data)
+  try {
+    await writeJson(root, 'index.json', data)
+  } catch (error) {
+    if (!isStorageFull(error) || !(await removeReserve(root))) throw error
+    await writeJson(root, 'index.json', data)
+  }
+  await keepReserve(root, 2 * JSON.stringify(data).length)
+}
+const removeReserve = (root) =>
+  root.removeEntry(INDEX_RESERVE).then(
+    () => true,
+    () => false,
+  )
+async function keepReserve(root, bytes) {
+  const size = Math.max(RESERVE_BYTES, bytes)
+  try {
+    const held = await root.getFileHandle(INDEX_RESERVE).then(
+      async (fh) => (await fh.getFile()).size,
+      () => 0,
+    )
+    if (held < size) await writeFileIn(root, INDEX_RESERVE, new Uint8Array(size))
+  } catch {
+    // No room for it now: a later save of the list makes it.
+  }
 }
 
 // ── App-level (non-project) JSON ──────────────────────────────────────────────
@@ -439,8 +467,10 @@ export async function getOpfsProjectDir(projectId, create = false) {
 // Copy every file under `from` into `to`, preserving the layout. Returns
 // { files, bytes }. Verified by the caller (byte totals) before it deletes the
 // source — a half-copied project must never be the only copy.
+// `copyTreeKey`: the key a failed copy is listed under (utils/persistence.js).
+export const copyTreeKey = (from) => 'copyTree:' + String(from)
 export async function copyTree(from, to, { onProgress = null, skip = null } = {}) {
-  return trackPersistence('copyTree:' + String(from), async () => {
+  return trackPersistence(copyTreeKey(from), async () => {
     let files = 0
     let bytes = 0
     for await (const { relPath, file } of walkDir(from, '', skip)) {
@@ -462,6 +492,18 @@ export async function measureTree(dirHandle, { skip = null } = {}) {
     bytes += file.size
   }
   return { files, bytes }
+}
+
+// Map path → when it was last written, for each file of a tree.
+export async function treeStamps(dirHandle, { skip = null } = {}) {
+  const stamps = new Map()
+  for await (const { relPath, file } of walkDir(dirHandle, '', skip)) stamps.set(relPath, file.lastModified)
+  return stamps
+}
+
+// Remove an entry of a directory, a folder with all in it; none there is fine.
+export async function removeEntryAt(dirHandle, name) {
+  await dirHandle.removeEntry(name, { recursive: true }).catch(ignoreMissing)
 }
 
 // A small picture of the project's 3D view, for the project list

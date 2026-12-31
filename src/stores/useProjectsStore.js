@@ -5,7 +5,13 @@ import { acquireProjectLease, projectsOpenElsewhere } from '../utils/projectLeas
 import { announceProjects, onProjectsAnnounced } from '../utils/projectChannel.js'
 import { projectIndexChanges } from '../core/projectIndexChanges.js'
 import { showToast } from '../composables/useToasts.js'
-import { persistenceLock, trackPersistence, flushPersistence, discardPersistenceFailure } from '../utils/persistence.js'
+import {
+  persistenceLock,
+  trackPersistence,
+  flushPersistence,
+  discardPersistenceFailure,
+  persistenceFailures,
+} from '../utils/persistence.js'
 import { mergeProjectIndex } from '../utils/projectIndex.ts'
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
@@ -668,6 +674,69 @@ export const useProjectsStore = defineStore('projects', () => {
     }
   }
 
+  // What both moves share. The project is where the saved list says, so the list is saved after
+  // the copy is checked and before anything is written to the copy: a tab that dies at any
+  // moment leaves a whole project where the list has it. A move that cannot be written down is
+  // undone: the entry as it was, and the copy gone. What was saved to the old place during the
+  // move is copied after it.
+  // `enter(entry)` words the entry, `change()` makes the copy the project's root, `discard()`
+  // removes the copy, `unverified` is the message key of a copy that does not add up.
+  async function moveTree(id, source, target, { onProgress, unverified, enter, change, discard }) {
+    const wasUnsaved = persistenceFailures.value.some((f) => f.key === 'project-index')
+    let old = null // the entry before the move, once it was changed
+    const undo = async (error) => {
+      const now = old && projectEntry(id)
+      if (now)
+        for (const key of ['storage', 'folderName', 'browserCopyLeft', 'lastModified'])
+          if (old[key] === undefined) delete now[key]
+          else now[key] = old[key]
+      await discard().catch((err) =>
+        log(`Could not remove the unfinished copy of the project: ${err?.message ?? err}`, 'warn', 'Project'),
+      )
+      // Their Retry would write the move after all. An edit of the list not saved before stays so.
+      discardPersistenceFailure(opfs.copyTreeKey(source))
+      if (old) discardPersistenceFailure('project-index')
+      if (old && wasUnsaved) await saveIndex().catch(() => {})
+      return { ok: false, error }
+    }
+    try {
+      const stamps = await opfs.treeStamps(source, { skip: isLogFile })
+      const before = await opfs.measureTree(source, { skip: isLogFile })
+      const copied = await opfs.copyTree(source, target, { onProgress, skip: isLogFile })
+      if (!copyVerified(before, copied))
+        return await undo(msg(unverified, { copied: copied.files, total: before.files }))
+      await copyLogs(source, target)
+
+      // The entry as it is now: another tab's change to the list during the copy replaced
+      // the objects (syncIndex), and a change to the old one would never be saved.
+      const entry = projectEntry(id)
+      if (!entry) return await undo(msg('error.folder.projectNotFound'))
+      old = snapshotOf(entry)
+      await enter(entry)
+      entry.lastModified = new Date().toISOString()
+      await saveIndex()
+      change()
+      await copyLate(source, target, stamps).catch((err) =>
+        log(`Changes saved during the move could not be copied: ${err?.message ?? err}`, 'error', 'Project'),
+      )
+      return { ok: true, ...copied }
+    } catch (err) {
+      return undo(String(err?.message ?? err))
+    }
+  }
+
+  // The files written to `source` since `stamps`, unless the copy has a newer one: written
+  // after the change of place, or copied after that write.
+  async function copyLate(source, target, stamps) {
+    const now = await opfs.treeStamps(source, { skip: isLogFile })
+    const there = await opfs.treeStamps(target, { skip: isLogFile })
+    const isLate = (path) => now.get(path) !== stamps.get(path) && !(there.get(path) > now.get(path))
+    if (![...now.keys()].some(isLate)) return
+    await opfs.copyTree(source, target, {
+      skip: (path, kind) => isLogFile(path) || (kind !== 'directory' && !isLate(path)),
+    })
+  }
+
   // `keepBrowserCopy`: a move during a run (browser storage full) leaves the OPFS tree
   // in place, because the run still reads files from it; dropBrowserCopy deletes it
   // once the run has ended, or at the next open if the tab closed first.
@@ -676,7 +745,7 @@ export const useProjectsStore = defineStore('projects', () => {
     dirHandle,
     { confirmed = false, onProgress = null, keepBrowserCopy = false } = {},
   ) {
-    let entry = projectEntry(id)
+    const entry = projectEntry(id)
     if (!entry) return { ok: false, error: msg('error.folder.projectNotFound') }
     if (isFolderProject(entry)) return { ok: false, error: msg('error.folder.alreadyInFolder') }
 
@@ -685,32 +754,34 @@ export const useProjectsStore = defineStore('projects', () => {
     if (!verdict.ok) return verdict
 
     const source = await opfs.getOpfsProjectDir(id)
-    const before = await opfs.measureTree(source, { skip: isLogFile })
-    const copied = await opfs.copyTree(source, dirHandle, { onProgress, skip: isLogFile })
-    if (!copyVerified(before, copied)) {
-      return {
-        ok: false,
-        error: msg('error.folder.copyUnverifiedBrowser', { copied: copied.files, total: before.files }),
-      }
-    }
-    await copyLogs(source, dirHandle)
-
-    // The entry as it is now: another tab's change to the list during the copy replaced
-    // the objects (syncIndex), and a change to the old one would never be saved.
-    entry = projectEntry(id)
-    if (!entry) return { ok: false, error: msg('error.folder.projectNotFound') }
-    opfs.setProjectRoot(id, dirHandle)
-    await saveProjectHandle(id, dirHandle)
-    entry.storage = STORAGE_FOLDER
-    entry.folderName = dirHandle.name
-    entry.lastModified = new Date().toISOString()
-    if (keepBrowserCopy) entry.browserCopyLeft = true
-    await saveIndex()
-    if (!keepBrowserCopy) await opfs.deleteOpfsProjectTree(id) // safe: verified, and the tree is ours
-    return { ok: true, ...copied }
+    const theirs = new Set()
+    for await (const name of dirHandle.keys()) theirs.add(name)
+    const moved = await moveTree(id, source, dirHandle, {
+      onProgress,
+      unverified: 'error.folder.copyUnverifiedBrowser',
+      async enter(e) {
+        await saveProjectHandle(id, dirHandle)
+        e.storage = STORAGE_FOLDER
+        e.folderName = dirHandle.name
+        e.browserCopyLeft = true // until it is deleted, by the next open if this tab dies first
+      },
+      change: () => opfs.setProjectRoot(id, dirHandle),
+      // Only what the copy put there, so that the same folder can be picked again.
+      async discard() {
+        await deleteProjectHandle(id)
+        const ours = []
+        for await (const name of source.keys()) if (!theirs.has(name)) ours.push(name)
+        for (const name of ours) await opfs.removeEntryAt(dirHandle, name)
+      },
+    })
+    if (moved.ok && !keepBrowserCopy)
+      await dropBrowserCopy(id).catch((err) =>
+        log(`Could not delete the browser copy of the moved project: ${err?.message ?? err}`, 'warn', 'Project'),
+      )
+    return moved
   }
 
-  // Delete the browser copy a move during a run left behind (moveProjectToFolder).
+  // Delete the browser copy a move left behind (moveProjectToFolder).
   async function dropBrowserCopy(id) {
     const entry = projectEntry(id)
     if (!entry?.browserCopyLeft || !isFolderProject(entry)) return
@@ -721,36 +792,27 @@ export const useProjectsStore = defineStore('projects', () => {
   }
 
   async function moveProjectToBrowser(id, { onProgress = null } = {}) {
-    let entry = projectEntry(id)
+    const entry = projectEntry(id)
     if (!entry) return { ok: false, error: msg('error.folder.projectNotFound') }
     if (!isFolderProject(entry)) return { ok: false, error: msg('error.folder.alreadyInBrowser') }
 
     const plan = await openPlan(id)
     if (plan.action !== 'open') return { ok: false, error: msg('error.folder.connectFirst') }
 
-    const source = plan.handle
-    const before = await opfs.measureTree(source, { skip: isLogFile })
-    const target = await opfs.getOpfsProjectDir(id, true)
-    const copied = await opfs.copyTree(source, target, { onProgress, skip: isLogFile })
-    if (!copyVerified(before, copied)) {
-      await opfs.deleteOpfsProjectTree(id)
-      return {
-        ok: false,
-        error: msg('error.folder.copyUnverifiedFolder', { copied: copied.files, total: before.files }),
-      }
-    }
-    await copyLogs(source, target)
-
-    // The entry as it is now (another tab may have replaced it during the copy).
-    entry = projectEntry(id)
-    if (!entry) return { ok: false, error: msg('error.folder.projectNotFound') }
-    opfs.clearProjectRoot(id)
-    await deleteProjectHandle(id)
-    entry.storage = STORAGE_OPFS
-    delete entry.folderName
-    entry.lastModified = new Date().toISOString()
-    await saveIndex()
-    return { ok: true, ...copied }
+    await opfs.deleteOpfsProjectTree(id) // what an earlier move left there is not part of the project
+    const moved = await moveTree(id, plan.handle, await opfs.getOpfsProjectDir(id, true), {
+      onProgress,
+      unverified: 'error.folder.copyUnverifiedFolder',
+      enter(e) {
+        e.storage = STORAGE_OPFS
+        delete e.folderName
+        delete e.browserCopyLeft
+      },
+      change: () => opfs.clearProjectRoot(id),
+      discard: () => opfs.deleteOpfsProjectTree(id),
+    })
+    if (moved.ok) await deleteProjectHandle(id) // only now: until then the list has it in the folder
+    return moved
   }
 
   // ── Duplicate ───────────────────────────────────────────────────────────────
