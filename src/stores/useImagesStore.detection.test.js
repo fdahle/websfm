@@ -1,11 +1,13 @@
 // Part of WebSfM, https://github.com/fdahle/websfm
 // Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
 
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useImagesStore } from './useImagesStore.js'
 import { useProjectsStore } from './useProjectsStore.js'
+import { useMatchesStore } from './useMatchesStore.js'
 import { useModelsStore } from './useModelsStore.js'
+import { memoryDir, memoryNavigator } from '../utils/testing/memoryFs.js'
 import { useLog } from '../composables/useLog.js'
 import { detectKeypoints } from '../workers/computeClient.js'
 vi.mock('../workers/computeClient.js', async (importOriginal) => ({
@@ -162,4 +164,74 @@ it('counts only the photos with features, and a run without any as failed', asyn
   await store.detectAll({ maxDim: 1200 })
   expect(last()).toMatchObject({ level: 'error' })
   expect(last().message).toMatch(/none of 5 images got features/)
+})
+
+// A tab that dies while photos are detected (again), over an in-memory disk: what was written
+// until then is all that the next tab finds.
+describe('a detection in a tab that dies', () => {
+  const PROJECT = 'p1'
+  const never = new Promise(() => {})
+  // `n` keypoints, and descriptors that say so.
+  const features = (n) => ({
+    keypoints: { data: new Float32Array(6 * n).fill(n), rgb: null },
+    descriptors: new Uint8Array(128 * n).fill(n),
+    ms: 1,
+  })
+  let opfs, root
+  // The browser of the next tab, over `disk`.
+  function browser(disk) {
+    root = disk
+    vi.stubGlobal('navigator', memoryNavigator(root))
+    vi.spyOn(opfs, 'loadImageBlob').mockResolvedValue(new Blob(['pixels'], { type: 'image/jpeg' }))
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:photo')
+    detectKeypoints.mockReset()
+    detectKeypoints.mockImplementation(async () => features(2))
+  }
+  beforeEach(async () => {
+    vi.restoreAllMocks()
+    opfs = await import('../utils/opfs.js')
+    browser(memoryDir())
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  async function open() {
+    setActivePinia(createPinia())
+    const projects = useProjectsStore()
+    projects.persistenceAvailable = true
+    projects.projects = [{ id: PROJECT, name: 'test', sceneType: 'object' }]
+    projects.currentProjectId = PROJECT
+    const store = useImagesStore()
+    const saved = await opfs.readProject(PROJECT)
+    if (saved) await store.restoreImages(saved.images, PROJECT)
+    await useMatchesStore().restore({ projectId: PROJECT })
+    return store
+  }
+
+  it('takes the photos that were being detected in the next run', async () => {
+    const store = await open()
+    store.images = setup(3).images
+    let calls = 0
+    detectKeypoints.mockImplementation(async () => (++calls === 1 ? features(2) : never))
+    store.detectAll({ maxDim: 1200 })
+    await vi.waitFor(async () => expect((await opfs.readProject(PROJECT))?.images[0].kpStatus).toBe('done'))
+    expect(store.images.map((im) => im.kpStatus)).toEqual(['done', 'running', 'running'])
+    browser(root.copy())
+    const next = await open()
+    expect(next.images.map((im) => im.kpStatus)).toEqual(['done', 'idle', 'idle'])
+    await next.detectAll({ maxDim: 1200 })
+    expect(detectKeypoints).toHaveBeenCalledTimes(2)
+    expect(next.images.every((im) => im.kpStatus === 'done')).toBe(true)
+  })
+
+  it('opens a project that an earlier version saved with photos running', async () => {
+    const store = await open()
+    store.images = setup(2).images
+    await store.detectAll({ maxDim: 1200 })
+    await vi.waitFor(async () => expect((await opfs.readProject(PROJECT))?.images[1].kpStatus).toBe('done'))
+    const saved = await opfs.readProject(PROJECT)
+    saved.images[0].kpStatus = 'running' // detected again: its features of before are there
+    Object.assign(saved.images[1], { kpStatus: 'running', kpCount: 0 })
+    await opfs.writeProject(PROJECT, saved)
+    expect((await open()).images.map((im) => im.kpStatus)).toEqual(['done', 'idle'])
+  })
 })

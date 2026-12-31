@@ -51,6 +51,7 @@ Notable changes to WebSfM. The format follows
 - **A photo that lost all its tie points no longer stops the adjustment.** Sparse Model and Optimize cameras could fail when a filter had taken every tie point of a photo. The photo now keeps its position and the others are adjusted.
 - **Very large georeferenced point clouds are exported to COPC where they are.** Past roughly 90 million points, the COPC file held positions near zero instead of map coordinates. The same is fixed for a point cloud that is still that large after thinning it on import; export or import such a cloud again.
 - **All matches are there after reopening a project.** When the last pairs of a matching run ended without a result, the project could open with no matches at all. They are now saved completely, and a project saved that way before opens with its matches again; run Match Features with **Match only new pairs** to try the few pairs that were left out.
+- **Photos are detected again after a closed tab.** When the tab closed or crashed during Detect Features, the photos in progress stayed marked as running, and every later run skipped them. They are now detected by the next run, also in projects saved that way before.
 
 ## [1.2.1] — 2026-12-27
 
