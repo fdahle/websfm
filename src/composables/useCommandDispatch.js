@@ -87,8 +87,16 @@ export function useCommandDispatch({ tabs, viewers, view, map, tools, exports, r
     openFiducialCalibrate,
     refreshGcpReport,
     openQuality,
+    digitize3d,
   } = tools
-  const { exportKind, downloadRasterOriginal, openFootprintExport, openMeasurementExport, openProductExport } = exports
+  const {
+    exportKind,
+    downloadRasterOriginal,
+    openFootprintExport,
+    openMeasurementExport,
+    openLines3dExport,
+    openProductExport,
+  } = exports
   const { confirmRemoveRaster, confirmRemoveProduct, requestRemoveImages, confirmRemoveFootprints } = removals
   const {
     cameraPickMode,
@@ -485,6 +493,14 @@ export function useCommandDispatch({ tabs, viewers, view, map, tools, exports, r
       // `value` from a saved-measurements list: { ids, label } exports just its records.
       case 'export-measurements':
         openMeasurementExport(value)
+        break
+      case 'export-lines3d':
+        openLines3dExport()
+        break
+      // Tools ▸ Measure ▸ Digitize 3D: a mode of the photo in front; from another view it
+      // opens an aligned photo.
+      case 'digitize-3d':
+        digitize3d.toggle()
         break
       case 'view-viewer':
         activateTab('viewer')

@@ -16,6 +16,7 @@ export default {
     ortho: 'Orthofoto',
     contours: 'Höhenlinien',
     polygons: 'Polygone',
+    lines3d: 'Digitalisierte 3D-Linien',
     photos: 'Quellbilder auf dem Gelände',
   },
   photos: 'Fotos',

@@ -2017,6 +2017,22 @@ export const COP_DEM_TUNING = {
   gem15MaxPx: 4000,
 }
 
+// Digitize 3D (core/sfm/digitize3d.js): when a vertex is called uncertain, and which photo
+// is offered next.
+export const DIGITIZE3D_TUNING = {
+  // A vertex whose photos look at it from closer together than this many degrees is shown
+  // as uncertain: its depth is weakly fixed. Raise it to be warned earlier.
+  minAngleDeg: 3,
+  // A vertex whose marks disagree by more than this many pixels (RMS) is shown as uncertain.
+  maxRmsPx: 2,
+  // The angle between two photos the next one is chosen for, in degrees. Larger fixes the
+  // depth better, but the same edge looks more different in the two photos.
+  goodAngleDeg: 20,
+  // At most this many points of the sparse model are read to guess a vertex's depth from its
+  // first photo. Fewer is quicker and guesses more coarsely.
+  depthSamplePoints: 200000,
+}
+
 // Classify Points ▸ vegetation and buildings (core/products/pointClasses.js). Lengths
 // in metres. The features are computed on voxel centroids: `voxel` sets the cost (a
 // dense cloud's points collapse to a few per voxel), `radius` the neighbourhood the

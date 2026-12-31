@@ -72,6 +72,7 @@ export default {
     terrain: 'Gelände',
     export: 'Export',
     mapDemOrOrthophotoInFront: 'Karte, DEM oder Orthofoto im Vordergrund',
+    photos: 'Fotos',
     cloudsMeshes: 'Punktwolken & Meshes',
     change: 'Veränderung',
   },
@@ -100,6 +101,7 @@ export default {
     sparseGeoref: 'Zuerst das Sparse-Modell georeferenzieren',
     posesOrSparse: 'Zuerst Kameraposen importieren oder das Sparse-Modell erstellen',
     measurements: 'Zuerst eine Messung speichern (Werkzeuge ▸ Messen)',
+    lines3d: 'Zuerst eine Linie in zwei Fotos zeichnen (Werkzeuge ▸ Messen ▸ In 3D digitalisieren)',
     footprints: 'Zuerst Footprints berechnen (Werkzeuge ▸ Modell ▸ Footprints aus Posen)',
     footprintsOrSparse:
       'Zuerst das Sparse-Modell erstellen oder Footprints berechnen (Werkzeuge ▸ Modell ▸ Footprints aus Posen)',
@@ -407,6 +409,12 @@ export default {
       label: 'Gespeicherte Messungen',
       blurb: 'Gespeicherte Ergebnisse zeigen, wieder öffnen und exportieren',
     },
+    'digitize-3d': {
+      label: 'In 3D digitalisieren',
+      tip: 'Linien und Polygone in 3D zeichnen: ihre Stützpunkte in zwei oder mehr Fotos markieren',
+      blurb: 'Linien und Polygone in 3D, in zwei oder mehr Fotos markiert',
+    },
+    'digitize-3d-tab': { label: 'In 3D di-\ngitalisieren' },
     'measure-3d': {
       label: 'In 3D messen',
       blurb: 'Distanz, Höhe und Oberfläche, gewählt auf Punktwolken und Meshes',
@@ -485,6 +493,10 @@ export default {
     'export-ortho': {
       label: 'Ortho',
       tip: 'Ein Orthofoto als GeoTIFF, Cloud-Optimized GeoTIFF, PNG oder JPEG, MBTiles oder XYZ-Kacheln',
+    },
+    'export-lines3d': {
+      label: '3D-\nLinien',
+      tip: 'Die Linien aus In 3D digitalisieren als DXF, Shapefile, GeoPackage, GeoJSON oder KML',
     },
     'export-measurements': { label: 'Mes-\nsungen', tip: 'Gespeicherte Messungen als CSV oder GeoJSON' },
     'export-colmap': {

@@ -88,7 +88,11 @@ export function operationForLine(line, env) {
     const a = parsed.args[i]
     if (a == null || (Array.isArray(a) && !a.length && (kind === 'items' || kind === 'images'))) return
     input[names[i]] =
-      kind === 'item' || kind === 'gcp' ? a.name : kind === 'items' || kind === 'images' ? a.map((x) => x.name) : a
+      kind === 'item' || kind === 'gcp' || kind === 'image'
+        ? a.name
+        : kind === 'items' || kind === 'images'
+          ? a.map((x) => x.name)
+          : a
   })
   const op = OPERATIONS.find((o) => o.kind === 'edit' && o.console.noun === noun && o.console.action === action)
   return op ? { id: op.id, input } : null

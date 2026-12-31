@@ -10,6 +10,10 @@
 // Polygons keep their `name`; lines their `elevation` and `index` (an index contour).
 // A layer holding both is written as two: a Shapefile holds one geometry type, so the
 // lines get their own (`<base>_lines`), as they get their own table in a GeoPackage.
+//
+// Features whose every point has a height (lines digitized in the photos,
+// core/sfm/digitize3d.js) keep it: DXF 3D polylines, PolyLineZ and PolygonZ, WKB Z. Their
+// `vertices`, `rms_px` and `min_angle_deg` become columns.
 
 import { writeDxf, dxfLayerName, MAX_LAYER_NAME } from '../products/dxf.js'
 
@@ -34,6 +38,22 @@ export function splitFeatures(fc) {
   return { polygons, lines }
 }
 
+const pointsOf = (f) => {
+  const flat = (c) => (typeof c?.[0]?.[0] === 'number' ? c : c.flatMap(flat))
+  return typeof f.geometry.coordinates[0]?.[0] === 'number' ? f.geometry.coordinates : flat(f.geometry.coordinates)
+}
+/** Whether every point of these features has a height: a file's layer is 3D as a whole or not at all. */
+export const haveHeights = (features) =>
+  features.length > 0 && features.every((f) => pointsOf(f).every((c) => Number.isFinite(c[2])))
+
+// How well a digitized line is measured: columns only where the features have it.
+const MEASURED = [
+  { key: 'vertices', name: 'vertices', decimals: 0 },
+  { key: 'rms_px', name: 'rms_px', decimals: 3 },
+  { key: 'min_angle_deg', name: 'min_angle', decimals: 2 },
+]
+const measuredColumns = (features) => MEASURED.filter((c) => features.some((f) => f.properties?.[c.key] != null))
+
 // ── DXF ────────────────────────────────────────────────────────────────────────────
 /**
  * DXF (AutoCAD R12): each polygon ring a closed polyline, each line a polyline at its
@@ -46,7 +66,7 @@ export function vectorsToDxf(fc, { layer: name = 'VECTORS' } = {}) {
   const polylines = []
   for (const f of polygons)
     for (const ring of polygonParts(f).flat()) {
-      const open = sameXY(ring[0], ring.at(-1)) ? ring.slice(0, -1) : ring
+      const open = samePoint(ring[0], ring.at(-1)) ? ring.slice(0, -1) : ring
       polylines.push({ layer, points: open, closed: true })
     }
   // The base name is cut so the suffix survives R12's name length (dxf.js), else the
@@ -64,8 +84,9 @@ export function vectorsToDxf(fc, { layer: name = 'VECTORS' } = {}) {
   return writeDxf({ layers, polylines })
 }
 
-const sameXY = (a, b) => a && b && a[0] === b[0] && a[1] === b[1]
-const closed = (ring) => (sameXY(ring[0], ring.at(-1)) ? ring : [...ring, ring[0]])
+// The heights count: a wall's outline has two corners over each other.
+const samePoint = (a, b) => a && b && a[0] === b[0] && a[1] === b[1] && (a[2] ?? 0) === (b[2] ?? 0)
+const closed = (ring) => (samePoint(ring[0], ring.at(-1)) ? ring : [...ring, ring[0]])
 // Twice the signed area: positive when the ring runs counter-clockwise.
 function signedArea2(ring) {
   let s = 0
@@ -80,9 +101,16 @@ function signedArea2(ring) {
 // ── ESRI Shapefile ───────────────────────────────────────────────────────────────────
 const SHP_POLYLINE = 3
 const SHP_POLYGON = 5
+const SHP_Z = 10 // a type's 3D twin: PolyLineZ 13, PolygonZ 15
 
-// One Shapefile's .shp and .shx: `parts(f)` gives a feature's point lists.
-function shpFiles(features, shapeType, parts) {
+// The Z block after a 3D record's points: its range, then a height per point (the measures
+// that may follow are optional, and left out).
+const zBytes = (n) => 16 + 8 * n
+
+// One Shapefile's .shp and .shx: `parts(f)` gives a feature's point lists, [x, y, z] each
+// for a 3D type.
+function shpFiles(features, flatType, parts, { z: hasZ = false } = {}) {
+  const shapeType = flatType + (hasZ ? SHP_Z : 0)
   const shapes = features.map((f) => {
     const ps = parts(f)
     const points = ps.flat()
@@ -90,19 +118,26 @@ function shpFiles(features, shapeType, parts) {
       minY = Infinity,
       maxX = -Infinity,
       maxY = -Infinity
-    for (const [x, y] of points) {
+    const zRange = [Infinity, -Infinity]
+    for (const [x, y, z] of points) {
       if (x < minX) minX = x
       if (x > maxX) maxX = x
       if (y < minY) minY = y
       if (y > maxY) maxY = y
+      if (z < zRange[0]) zRange[0] = z
+      if (z > zRange[1]) zRange[1] = z
     }
-    return { ps, points, box: [minX, minY, maxX, maxY], bytes: 44 + 4 * ps.length + 16 * points.length }
+    const bytes = 44 + 4 * ps.length + 16 * points.length + (hasZ ? zBytes(points.length) : 0)
+    return { ps, points, box: [minX, minY, maxX, maxY], zRange, bytes }
   })
   const box = shapes.reduce(
     (b, s) => [Math.min(b[0], s.box[0]), Math.min(b[1], s.box[1]), Math.max(b[2], s.box[2]), Math.max(b[3], s.box[3])],
     [Infinity, Infinity, -Infinity, -Infinity],
   )
   if (!shapes.length) box.fill(0)
+  const zRange = hasZ
+    ? shapes.reduce((r, s) => [Math.min(r[0], s.zRange[0]), Math.max(r[1], s.zRange[1])], [Infinity, -Infinity])
+    : [0, 0]
   const shpLength = 100 + shapes.reduce((a, s) => a + 8 + s.bytes, 0)
   const shxLength = 100 + 8 * shapes.length
   const header = (dv, length) => {
@@ -111,6 +146,7 @@ function shpFiles(features, shapeType, parts) {
     dv.setInt32(28, 1000, true) // version
     dv.setInt32(32, shapeType, true)
     box.forEach((v, i) => dv.setFloat64(36 + 8 * i, v, true))
+    zRange.forEach((v, i) => dv.setFloat64(68 + 8 * i, v, true))
   }
   const shp = new Uint8Array(shpLength),
     shx = new Uint8Array(shxLength)
@@ -139,6 +175,10 @@ function shpFiles(features, shapeType, parts) {
       sv.setFloat64(q, x, true)
       sv.setFloat64(q + 8, y, true)
       q += 16
+    }
+    if (hasZ) {
+      s.zRange.forEach((v, k) => sv.setFloat64(q + 8 * k, v, true))
+      s.points.forEach((p, k) => sv.setFloat64(q + 16 + 8 * k, p[2], true))
     }
     o += s.bytes
   })
@@ -214,32 +254,50 @@ export function vectorsToShapefiles(fc, { base = 'vectors', prj = null } = {}) {
     files.push({ name: `${name}.cpg`, data: new TextEncoder().encode('UTF-8') })
     if (prj) files.push({ name: `${name}.prj`, data: new TextEncoder().encode(prj) })
   }
+  const measured = (features) =>
+    measuredColumns(features).map(({ key, name, decimals }) => ({
+      name,
+      type: 'N',
+      length: 12,
+      decimals,
+      value: (f) => f.properties?.[key] ?? null,
+    }))
   if (polygons.length || !lines.length) {
+    const z = haveHeights(polygons)
     const rings = (f) =>
       polygonParts(f).flatMap((part) =>
         part.map((ring, i) => {
-          const r = closed(ring.map((c) => [c[0], c[1]]))
+          const r = closed(ring.map((c) => c.slice(0, z ? 3 : 2)))
           const ccw = signedArea2(r) > 0
           return (i === 0) === ccw ? r.reverse() : r // outer clockwise, holes counter-clockwise
         }),
       )
     add(
       base,
-      shpFiles(polygons, SHP_POLYGON, rings),
-      dbfFile(polygons, [{ name: 'name', type: 'C', length: 254, value: (f) => f.properties?.name ?? null }]),
+      shpFiles(polygons, SHP_POLYGON, rings, { z }),
+      dbfFile(polygons, [
+        { name: 'name', type: 'C', length: 254, value: (f) => f.properties?.name ?? null },
+        ...measured(polygons),
+      ]),
     )
   }
   if (lines.length) {
-    const path = (f) => lineParts(f).map((part) => part.map((c) => [c[0], c[1]]))
+    const z = haveHeights(lines)
+    const path = (f) => lineParts(f).map((part) => part.map((c) => c.slice(0, z ? 3 : 2)))
     // Imported lines carry a name; contours have none, and get no name column.
     const named = lines.some((f) => f.properties?.name != null)
     add(
       polygons.length ? `${base}_lines` : base,
-      shpFiles(lines, SHP_POLYLINE, path),
+      shpFiles(lines, SHP_POLYLINE, path, { z }),
       dbfFile(lines, [
         ...(named ? [{ name: 'name', type: 'C', length: 254, value: (f) => f.properties?.name ?? null }] : []),
-        { name: 'elevation', type: 'N', length: 20, decimals: 6, value: (f) => f.properties?.elevation ?? null },
-        { name: 'index', type: 'L', length: 1, value: (f) => f.properties?.index ?? null },
+        // A line with a height at every point has none of its own.
+        ...(z
+          ? measured(lines)
+          : [
+              { name: 'elevation', type: 'N', length: 20, decimals: 6, value: (f) => f.properties?.elevation ?? null },
+              { name: 'index', type: 'L', length: 1, value: (f) => f.properties?.index ?? null },
+            ]),
       ]),
     )
   }
@@ -257,9 +315,11 @@ const WGS84_WKT =
 
 // A GeoPackage geometry: the 'GP' header with its SRS and envelope [minx, maxx, miny,
 // maxy], then little-endian WKB (2 LineString, 3 Polygon; 5 MultiLineString and 6
-// MultiPolygon: a count, then each part with its own byte order and type).
+// MultiPolygon: a count, then each part with its own byte order and type). With `z` the
+// type is the ISO one of the 3D geometry (+1000) and each point has its height.
 const WKB_TYPE = { LineString: 2, Polygon: 3, MultiLineString: 5, MultiPolygon: 6 }
-export function gpkgGeometry(geometry, srsId) {
+export function gpkgGeometry(geometry, srsId, { z: hasZ = false } = {}) {
+  const pointBytes = hasZ ? 24 : 16
   const { type, coordinates } = geometry
   const multi = type.startsWith('Multi')
   const polygon = type.endsWith('Polygon')
@@ -268,7 +328,7 @@ export function gpkgGeometry(geometry, srsId) {
   const lists = parts.flat()
   const n = lists.reduce((a, p) => a + p.length, 0)
   // Each part: byte order and type, a polygon's ring count, a point count per list.
-  const wkb = (multi ? 9 : 0) + parts.length * (polygon ? 9 : 5) + lists.length * 4 + n * 16
+  const wkb = (multi ? 9 : 0) + parts.length * (polygon ? 9 : 5) + lists.length * 4 + n * pointBytes
   const out = new Uint8Array(40 + wkb)
   const dv = new DataView(out.buffer)
   out[0] = 0x47 // G
@@ -295,7 +355,7 @@ export function gpkgGeometry(geometry, srsId) {
   }
   const head = (code) => {
     out[o++] = 1 // little-endian WKB
-    uint(code)
+    uint(code + (hasZ ? 1000 : 0))
   }
   if (multi) {
     head(WKB_TYPE[type])
@@ -306,10 +366,11 @@ export function gpkgGeometry(geometry, srsId) {
     if (polygon) uint(part.length)
     for (const p of part) {
       uint(p.length)
-      for (const [x, y] of p) {
+      for (const [x, y, z] of p) {
         dv.setFloat64(o, x, true)
         dv.setFloat64(o + 8, y, true)
-        o += 16
+        if (hasZ) dv.setFloat64(o + 16, z, true)
+        o += pointBytes
       }
     }
   }
@@ -381,6 +442,7 @@ export function writeGeoPackage(sqlite3, fc, { table = 'vectors', srs = null, de
     const srsId = srs?.id ?? -1
 
     const layer = (name, type, features, columns, values) => {
+      const z = haveHeights(features)
       db.exec(
         `CREATE TABLE "${name}" (fid INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, geom ${type}` +
           columns.map((c) => `, "${c[0]}" ${c[1]}`).join('') +
@@ -393,7 +455,7 @@ export function writeGeoPackage(sqlite3, fc, { table = 'vectors', srs = null, de
       )
       try {
         for (const f of features) {
-          const g = gpkgGeometry(f.geometry, srsId)
+          const g = gpkgGeometry(f.geometry, srsId, { z })
           box[0] = Math.min(box[0], g.box[0])
           box[1] = Math.min(box[1], g.box[1])
           box[2] = Math.max(box[2], g.box[2])
@@ -410,10 +472,14 @@ export function writeGeoPackage(sqlite3, fc, { table = 'vectors', srs = null, de
         bind: [name, 'features', name, description, ...box, srsId],
       })
       db.exec({
-        sql: 'INSERT INTO gpkg_geometry_columns VALUES (?, ?, ?, ?, 0, 0)',
-        bind: [name, 'geom', type, srsId],
+        sql: 'INSERT INTO gpkg_geometry_columns VALUES (?, ?, ?, ?, ?, 0)',
+        bind: [name, 'geom', type, srsId, z ? 1 : 0], // 1: every geometry has heights
       })
     }
+    const measured = (features) => measuredColumns(features).map((c) => [c.name, c.decimals ? 'DOUBLE' : 'INTEGER'])
+    const measuredValues = (features, f) => measuredColumns(features).map((c) => f.properties?.[c.key] ?? null)
+    // A line with a height at every point has none of its own.
+    const z3d = haveHeights(lines)
     // A column holds one geometry type: all MultiPolygon once any polygon has parts.
     const parted = polygons.some((f) => f.geometry.type === 'MultiPolygon')
     if (polygons.length || !lines.length)
@@ -423,8 +489,8 @@ export function writeGeoPackage(sqlite3, fc, { table = 'vectors', srs = null, de
         parted
           ? polygons.map((f) => ({ ...f, geometry: { type: 'MultiPolygon', coordinates: polygonParts(f) } }))
           : polygons,
-        [['name', 'TEXT']],
-        (f) => [f.properties?.name ?? null],
+        [['name', 'TEXT'], ...measured(polygons)],
+        (f) => [f.properties?.name ?? null, ...measuredValues(polygons, f)],
       )
     // Imported lines carry a name; contours have none, and get no name column.
     const named = lines.some((f) => f.properties?.name != null)
@@ -434,11 +500,23 @@ export function writeGeoPackage(sqlite3, fc, { table = 'vectors', srs = null, de
         // A column holds one geometry type: MULTILINESTRING once any line has parts.
         lines.some((f) => f.geometry.type === 'MultiLineString') ? 'MULTILINESTRING' : 'LINESTRING',
         lines,
-        [...(named ? [['name', 'TEXT']] : []), ['elevation', 'DOUBLE'], ['index', 'BOOLEAN']],
+        [
+          ...(named ? [['name', 'TEXT']] : []),
+          ...(z3d
+            ? measured(lines)
+            : [
+                ['elevation', 'DOUBLE'],
+                ['index', 'BOOLEAN'],
+              ]),
+        ],
         (f) => [
           ...(named ? [f.properties?.name ?? null] : []),
-          Number.isFinite(f.properties?.elevation) ? f.properties.elevation : null,
-          f.properties?.index == null ? null : f.properties.index ? 1 : 0,
+          ...(z3d
+            ? measuredValues(lines, f)
+            : [
+                Number.isFinite(f.properties?.elevation) ? f.properties.elevation : null,
+                f.properties?.index == null ? null : f.properties.index ? 1 : 0,
+              ]),
         ],
       )
     return sqlite3.capi.sqlite3_js_db_export(db)

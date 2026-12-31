@@ -25,6 +25,7 @@ const STORE_IDS = new Set([
   'footprints',
   'poses',
   'measurements',
+  'vectors3d',
   'workflows',
   'log',
 ])

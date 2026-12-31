@@ -23,6 +23,16 @@ export default {
     title: 'Remove GCP?',
     message: 'Remove GCP “{name}” and all its image observations? This can’t be undone.',
   },
+  removeLine3d: {
+    title: 'Remove 3D line?',
+    message:
+      'Remove “{name}” with its {n, plural, one {# vertex} other {# vertices}} and their marks? This can’t be undone.',
+  },
+  removeVertex3d: {
+    title: 'Remove vertex?',
+    message:
+      'Remove vertex {n, number} of “{name}” with its marks in {photos, plural, one {# photo} other {# photos}}? This can’t be undone.',
+  },
   removeMark: { title: 'Remove mark?', message: 'Remove the mark of “{gcp}” in “{image}”?' },
   removeLayer: {
     title: 'Remove layer?',

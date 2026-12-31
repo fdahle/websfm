@@ -13,6 +13,7 @@ import whatsNew from './whatsNew.js'
 import newProject from './newProject.js'
 import dense from './dense.js'
 import depthMaps from './depthMaps.js'
+import digitize3d from './digitize3d.js'
 import detectFeatures from './detectFeatures.js'
 import matchFeatures from './matchFeatures.js'
 import metashape from './metashape.js'
@@ -129,6 +130,7 @@ export default {
   newProject,
   dense,
   depthMaps,
+  digitize3d,
   detectFeatures,
   matchFeatures,
   metashape,

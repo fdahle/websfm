@@ -25,6 +25,7 @@ export default {
     footprints: 'Footprints',
     poses: 'Kameraposen',
     measurements: 'Messungen',
+    vectors3d: '3D-Linien',
     workflows: 'Workflows',
     log: 'Protokoll',
   },

@@ -78,6 +78,10 @@ export const NEED_CHECKS = {
     reason: 'Import camera poses or build the sparse model first',
   },
   measurements: { ok: (s) => s.measurementCount > 0, reason: 'Save a measurement first (Tools ▸ Measure)' },
+  lines3d: {
+    ok: (s) => s.lines3dCount > 0,
+    reason: 'Draw a line in two photos first (Tools ▸ Measure ▸ Digitize 3D)',
+  },
   footprints: {
     ok: (s) => s.footprintCount > 0,
     reason: 'Compute footprints first (Tools ▸ Model ▸ Footprints from poses)',
@@ -226,6 +230,7 @@ export const CONSOLE_NAMES = {
   'measure-profile': ['profile'],
   'measure-volume': ['volume', 'cut fill'],
   'measure-3d': ['measure 3d'],
+  'digitize-3d': ['digitize', 'digitize 3d'],
   'cloud-distance': ['cloud distance', 'c2c', 'c2m'],
   'cloud-section': ['section', 'slice'],
   'mesh-measure': ['mesh area', 'mesh volume'],

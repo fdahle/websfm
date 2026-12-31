@@ -10,6 +10,7 @@ import { useImagesStore } from '../stores/useImagesStore.js'
 import { useMatchesStore } from '../stores/useMatchesStore.js'
 import { useReconstructionStore } from '../stores/useReconstructionStore.js'
 import { useSensorsStore } from '../stores/useSensorsStore.js'
+import { useVectors3dStore } from '../stores/useVectors3dStore.js'
 import { useUiSettings } from './useUiSettings.js'
 import { t } from './useI18n.js'
 
@@ -218,6 +219,33 @@ export function useConfirmations({ closeTabForImage, closeTabForRaster, removeGc
     })
   }
 
+  // The lines of Digitize 3D.
+  const lines3dStore = useVectors3dStore()
+  function confirmRemoveLine3d(id) {
+    const line = lines3dStore.lines.find((l) => l.id === id)
+    if (!line) return
+    askConfirm({
+      title: t('ask.removeLine3d.title'),
+      message: t('ask.removeLine3d.message', { name: line.name, n: line.vertices.length }),
+      onConfirm: () => lines3dStore.removeLine(id),
+    })
+  }
+
+  function confirmRemoveVertex3d({ lineId, vertexId }) {
+    const line = lines3dStore.lines.find((l) => l.id === lineId)
+    const at = line?.vertices.findIndex((v) => v.id === vertexId) ?? -1
+    if (at < 0) return
+    askConfirm({
+      title: t('ask.removeVertex3d.title'),
+      message: t('ask.removeVertex3d.message', {
+        n: at + 1,
+        name: line.name,
+        photos: line.vertices[at].marks.length,
+      }),
+      onConfirm: () => lines3dStore.removeVertex(lineId, vertexId),
+    })
+  }
+
   function confirmClearKeypoints(idOrIds) {
     const ids = (Array.isArray(idOrIds) ? idOrIds : [idOrIds]).filter(Boolean)
     if (!ids.length) return
@@ -260,6 +288,8 @@ export function useConfirmations({ closeTabForImage, closeTabForRaster, removeGc
     confirmRemoveGcpObservation,
     confirmRemoveVectorSet,
     confirmRemoveFootprints,
+    confirmRemoveLine3d,
+    confirmRemoveVertex3d,
     confirmClearKeypoints,
     confirmRemoveMatches,
   }

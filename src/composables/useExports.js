@@ -20,6 +20,10 @@ import { useMatchesStore } from '../stores/useMatchesStore.js'
 import { useExternalStore } from '../stores/useExternalStore.js'
 import { useReconstructionStore } from '../stores/useReconstructionStore.js'
 import { useFootprintsStore } from '../stores/useFootprintsStore.js'
+import { useVectors3dStore, LINES3D_LAYER } from '../stores/useVectors3dStore.js'
+import { LINES3D_SET, digitizedSet } from '../core/sfm/digitize3d.js'
+import { applySimilarity } from '../core/products/georef.js'
+import { datumLabel, heightShifter } from '../core/verticalDatum.js'
 import { useGcpsStore } from '../stores/useGcpsStore.js'
 import { useScaleBarsStore } from '../stores/useScaleBarsStore.js'
 import { storeToRefs } from 'pinia'
@@ -211,9 +215,12 @@ export function useExports({
       ? (recon.rasterProducts.find((p) => p.id === exportTarget.value) ?? null)
       : null,
   )
-  const exportTargetVectorSet = computed(() =>
-    exportKind.value === 'vectors' ? (footprints.sets.find((s) => s.id === exportTarget.value) ?? null) : null,
-  )
+  const exportTargetVectorSet = computed(() => {
+    if (exportKind.value !== 'vectors') return null
+    // The 3D lines are placed when they are written (lines3dForExport).
+    if (exportTarget.value === LINES3D_SET) return { id: LINES3D_SET, name: LINES3D_LAYER, source: 'digitized' }
+    return footprints.sets.find((s) => s.id === exportTarget.value) ?? null
+  })
   // Export ▸ Measurements from a saved-measurements list: that list's records
   // ({ ids, label }), or null for every saved measurement. Cleared with the dialog too.
   const exportMeasurementScope = ref(null)
@@ -281,19 +288,78 @@ export function useExports({
     exportKind.value = 'vectors'
     exportTarget.value = id
   }
+  // Export ▸ 3D Lines, and Digitize 3D's Export….
+  function openLines3dExport() {
+    exportKind.value = 'vectors'
+    exportTarget.value = LINES3D_SET
+  }
   function openFootprintExport() {
     if (footprints.footprintSet) openVectorExport(footprints.footprintSet.id)
   }
 
+  // The 3D lines in the frame every export uses: the project CRS when georeferenced, else
+  // metres by the scale bars or model units. → { set, crs, verticalDatum }
+  async function lines3dForExport() {
+    const store = useVectors3dStore()
+    await store.solve()
+    const frame = await exportSimilarity()
+    const { set, left, missing } = digitizedSet(store.solved, {
+      place: (p) => (frame.sim ? applySimilarity(frame.sim, p) : p),
+      name: LINES3D_LAYER,
+    })
+    if (!set.footprints.length) throw new Error('no 3D line has enough vertices marked in two aligned photos')
+    if (left || missing)
+      log(
+        `3D lines: left out ${[left && pluralize(left, 'line'), missing && pluralize(missing, 'vertex', 'vertices')]
+          .filter(Boolean)
+          .join(' and ')} without a 3D position (mark them in a second aligned photo)`,
+        'warn',
+        'Export',
+      )
+    if (!frame.crs)
+      log(
+        `3D lines: written in ${frame.unit === 'm' ? 'metres in the model’s own frame' : 'model units'}, as the project has no georeference`,
+        'info',
+        'Export',
+      )
+    return { set, crs: frame.crs, verticalDatum: frame.verticalDatum ?? 'unknown' }
+  }
+
+  // The heights of 3D lines written with longitude and latitude: in metres, above what the
+  // format measures from (GeoJSON the WGS 84 ellipsoid, KML sea level). Where the project's
+  // heights cannot be converted they stay as they are, and the log says so.
+  async function lonLatHeights(format, crs, verticalDatum) {
+    const metres = metresPerCrsUnit(crs) ?? 1
+    const to = format === 'kml' ? 'geoid:EGM96' : format === 'geojson' ? 'ellipsoidal' : verticalDatum
+    const shift = await heightShifter(verticalDatum, to)
+    if (!shift)
+      log(
+        `3D lines: heights kept as they are (${datumLabel(verticalDatum)}): they cannot be converted to ` +
+          `${datumLabel(to)}, which ${format === 'kml' ? 'KML' : 'GeoJSON'} measures from. Set the project’s height datum to convert them.`,
+        'warn',
+        'Export',
+      )
+    return (z, lonLat) => z * metres + (shift?.(...lonLat) ?? 0)
+  }
+
   // A vector layer as GeoJSON (project CRS, or WGS 84 with `coords` 'wgs84') or KML
   // (always WGS 84), its polygons or lines as stored.
-  async function doExportVectors({ format, coords, fileName }, set) {
-    if (!set) return
-    const crs = currentCrs.value && currentCrs.value !== 'local' ? currentCrs.value : null
+  async function doExportVectors({ format, coords, fileName }, layer) {
+    if (!layer) return
+    const digitized = layer.source === 'digitized' ? await lines3dForExport() : null
+    const set = digitized?.set ?? layer
+    const projectCrs = currentCrs.value && currentCrs.value !== 'local' ? currentCrs.value : null
+    const crs = digitized ? digitized.crs : projectCrs
     const wgs84 = crs && (format === 'kml' || coords === 'wgs84')
     if ((format === 'kml' || coords === 'wgs84') && !crs) throw new Error('the project has no CRS to convert from')
     if (wgs84) await ensureProjection(crs)
-    const toLonLat = wgs84 ? (c) => transform(c, crs, 'EPSG:4326') : null
+    const height = wgs84 && digitized ? await lonLatHeights(format, crs, digitized.verticalDatum) : null
+    const toLonLat = wgs84
+      ? (c) => {
+          const p = transform([c[0], c[1]], crs, 'EPSG:4326')
+          return height ? [p[0], p[1], height(c[2], p)] : p
+        }
+      : null
     const name = exportFileName(fileName, fileSafe(set.name) || 'polygons')
     // Shapefile and GeoPackage name their CRS by its WKT (the EPSG catalog's); DXF has none.
     const outCrs = wgs84 ? 'EPSG:4326' : crs
@@ -547,9 +613,11 @@ export function useExports({
           return ext ? { ...ext, external: true } : null
         }
         const model = (id) => clouds.value.find((c) => c.id === id) ?? null
-        const vectorSets = footprints.sets.filter(
-          (s) => !(s.source === 'computed' && s.kind !== 'lines') && s.visible !== false,
-        )
+        const lines3d = useVectors3dStore().layerSet
+        const vectorSets = [
+          ...footprints.sets.filter((s) => !(s.source === 'computed' && s.kind !== 'lines') && s.visible !== false),
+          ...(lines3d ? [lines3d] : []),
+        ]
         await doExportWebPage(settings, {
           ortho: product(settings.orthoId),
           dem: product(settings.demId),
@@ -708,6 +776,7 @@ export function useExports({
     downloadRasterOriginal,
     downloadImageOriginal,
     openVectorExport,
+    openLines3dExport,
     openFootprintExport,
     exportContours,
     exportTerrain,

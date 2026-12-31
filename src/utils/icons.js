@@ -141,6 +141,12 @@ export const icons = {
     <path d="M4 7l7-3.5 9 4.5-2.5 11L6 19z" stroke-dasharray="2.2 1.8" />
     <circle cx="4" cy="7" r="1.3" /><circle cx="11" cy="3.5" r="1.3" /><circle cx="20" cy="8" r="1.3" />
     <circle cx="17.5" cy="19" r="1.3" /><circle cx="6" cy="19" r="1.3" />`,
+  // Digitize 3D: a line whose vertices stand at different heights.
+  'line-3d': `
+    <path d="M4 9l6-5 5 6 5-3" />
+    <path d="M4 9v10M10 4v17M15 10v11M20 7v10" stroke-dasharray="1.6 1.8" />
+    <circle cx="4" cy="9" r="1.3" /><circle cx="10" cy="4" r="1.3" /><circle cx="15" cy="10" r="1.3" />
+    <circle cx="20" cy="7" r="1.3" />`,
   'profile': `
     <path d="M3 20.5h18M3 20.5V3.5" />
     <path d="M5 16l4-6 3 3 4-7 4 5" />`,

@@ -83,6 +83,8 @@ const props = defineProps({
   pickMode: { type: Object, default: null },
   // Points a tool wants shown on top: [{ position: [x,y,z], color: '#rrggbb' }].
   markers: { type: Array, default: () => [] },
+  // The lines of Digitize 3D: [{ id, points: [[x,y,z]], closed, chosen }], model coordinates.
+  lines: { type: Array, default: () => [] },
   // What a model-unit length means now (store currentFrameSignature): 3D measurements
   // print metres only when the project has a georeference or scale bars.
   frameSignature: { type: Object, default: null },
@@ -499,6 +501,7 @@ function init() {
   scene.add(new THREE.AmbientLight(0xffffff, 0.4))
   updateRegionBox(props.regionBox)
   updateMarkers(props.markers)
+  updateLines(props.lines)
 
   controls = makeControls()
 
@@ -1616,6 +1619,37 @@ function updateMarkers(markers) {
 }
 watch(() => props.markers, updateMarkers, { deep: true })
 
+// The digitized lines and their vertices, on top of everything and relative to the first
+// vertex, as the markers are; the line being drawn stands out.
+const LINE3D_COLORS = { chosen: '#ffd200', other: '#50c8ff' }
+let lineObject = null
+function updateLines(lines) {
+  if (lineObject) {
+    scene?.remove(lineObject)
+    lineObject.children.forEach(disposeObject)
+    lineObject = null
+  }
+  requestRender()
+  const drawn = (lines ?? []).filter((l) => l.points.length)
+  if (!scene || !drawn.length) return
+  const o = drawn[0].points[0]
+  const at = (p) => [p[0] - o[0], p[1] - o[1], p[2] - o[2]]
+  lineObject = new THREE.Group()
+  for (const l of drawn) {
+    const color = l.chosen ? LINE3D_COLORS.chosen : LINE3D_COLORS.other
+    const geometry = () =>
+      new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(l.points.flatMap(at), 3))
+    const over = { color, depthTest: false, transparent: true }
+    const Line = l.closed ? THREE.LineLoop : THREE.Line
+    if (l.points.length > 1) lineObject.add(new Line(geometry(), new THREE.LineBasicMaterial(over)))
+    lineObject.add(new THREE.Points(geometry(), new THREE.PointsMaterial({ ...over, size: 7, sizeAttenuation: false })))
+  }
+  for (const c of lineObject.children) c.renderOrder = 11
+  lineObject.position.set(o[0], o[1], o[2])
+  scene.add(lineObject)
+}
+watch(() => props.lines, updateLines)
+
 watch(pointSize, (v) => {
   for (const layer of cloudLayers.values()) {
     if (layer.lod) layer.baseMaterial.size = v
@@ -1651,6 +1685,7 @@ onBeforeUnmount(() => {
   // The overlays each update function disposes when given nothing: the tool markers,
   // the measurement drawing and the region box with its handles.
   updateMarkers(null)
+  updateLines(null)
   exitMeasure()
   updateRegionBox(null)
   if (grid) {

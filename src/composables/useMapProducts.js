@@ -9,6 +9,7 @@ import { useImagesStore } from '../stores/useImagesStore.js'
 import { usePosesStore } from '../stores/usePosesStore.js'
 import { useGcpsStore } from '../stores/useGcpsStore.js'
 import { useFootprintsStore } from '../stores/useFootprintsStore.js'
+import { useVectors3dStore } from '../stores/useVectors3dStore.js'
 import { placeProductLayer, productLabel } from '../core/products/productLayers.js'
 import { MODEL_MAP_CRS, modelMapCameras, modelMapExtent } from '../core/products/modelMap.js'
 import { georefFrameOf } from '../core/products/frameSpec.js'
@@ -53,6 +54,7 @@ export function useMapProducts() {
   const posesStore = usePosesStore()
   const gcpsStore = useGcpsStore()
   const footprintsStore = useFootprintsStore()
+  const lines3d = useVectors3dStore()
 
   const productById = (id) => recon.rasterProducts.find((p) => p.id === id) ?? null
   const hasModel = computed(() => !!recon.mainSparseCloud?.cameras?.size)
@@ -211,7 +213,9 @@ export function useMapProducts() {
             ...external.mapRasters.filter(shown),
             ...productMapLayers.value,
             ...(photosLayer.value ? [photosLayer.value] : []),
-            ...vectorMapLayers(footprintsStore.sets).filter(shown),
+            ...vectorMapLayers([...footprintsStore.sets, ...(lines3d.layerSet ? [lines3d.layerSet] : [])]).filter(
+              shown,
+            ),
           ]
         : [...productMapLayers.value, ...(photosLayer.value ? [photosLayer.value] : [])],
       recon.mapOrder,

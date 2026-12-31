@@ -16,6 +16,8 @@ import { useImageViewSettings } from './useImageViewSettings.js'
 import { imageListOrder } from './useImageOrder.js'
 import { imagePlace } from '../core/imageOrder.js'
 import { useMeasurementsStore } from '../stores/useMeasurementsStore.js'
+import { useVectors3dStore } from '../stores/useVectors3dStore.js'
+import { hasShape } from '../core/sfm/digitize3d.js'
 
 // The state the ribbon renders from, lifted out of App.vue: `commandState`, the
 // fields the one shared prerequisite table reads (core/help/commands.js NEED_CHECKS
@@ -61,6 +63,7 @@ export function useRibbonState({
   const externalStore = useExternalStore()
   const { hasReferenceDem } = storeToRefs(externalStore)
   const { records: measurementRecords } = storeToRefs(useMeasurementsStore())
+  const { solved: solvedLines3d } = storeToRefs(useVectors3dStore())
   const { imageViewPrefs, showKeypointsFor } = useImageViewSettings()
 
   // Guard state for BOTH the ribbon and the DevConsole command line: the fields the
@@ -88,6 +91,7 @@ export function useRibbonState({
     poseCount: poses.value.length,
     measurementCount: measurementRecords.value.length,
     footprintCount: footprintCount.value,
+    lines3dCount: solvedLines3d.value.filter(hasShape).length,
     sensorCount: sensors.value.length,
     filmSensorCount: filmSensors.value.length,
     // Band photos of a multispectral camera (Products ▸ Reflectance map).
@@ -134,6 +138,7 @@ export function useRibbonState({
       isFilm: sensorForImage(tab.imageId)?.kind === 'film',
       maskEdit: prefs.maskEdit,
       gcpEdit: prefs.gcpEdit,
+      digitize3d: prefs.digitize3d,
       kpStatus: img.kpStatus,
       kpCount: img.kpCount,
       hasMask: !!img.mask,

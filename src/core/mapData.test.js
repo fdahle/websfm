@@ -309,6 +309,36 @@ describe('mapLegend', () => {
     expect(render(legend.at(-1).label, 'de')).toBe('Höhenlinien')
   })
 
+  it('names the lines of Digitize 3D and their outlines by their own names, not as contours or footprints', () => {
+    const set = { setName: '3D lines', setSource: 'digitized' }
+    const ridge = makeFootprintFeature({
+      ...set,
+      lines: [
+        [
+          [0, 0, 5],
+          [1, 0, 6],
+        ],
+      ],
+      level: null,
+      name: 'Ridge',
+    })
+    const roof = makeFootprintFeature({
+      ...set,
+      rings: [
+        [
+          [0, 0, 5],
+          [1, 0, 6],
+          [1, 1, 6],
+          [0, 0, 5],
+        ],
+      ],
+      name: 'Roof',
+    })
+    expect([ridge, roof].map((f) => hoverText(f, false))).toEqual(['Ridge', 'Roof'])
+    const legend = mapLegend({ vectorLayers: [{ kind: 'lines', source: 'digitized' }] })
+    expect(legend.map((e) => render(e.label))).toEqual(['3D lines'])
+  })
+
   it('names contours and imported lines apart', () => {
     const labels = (vectorLayers) => mapLegend({ vectorLayers }).map((e) => render(e.label))
     expect(labels([{ kind: 'lines', source: 'imported' }])).toEqual(['Lines'])

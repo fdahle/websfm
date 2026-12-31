@@ -52,6 +52,18 @@ const EDIT_GCPS = {
   activeKey: 'gcpEdit',
   needs: ['gcpView'],
 }
+// One mode of the photo in front; from another view it opens an aligned photo. Its home is
+// Tools ▸ Measure, and the Picture tab offers it beside the photo's other modes.
+const DIGITIZE_3D = {
+  id: 'digitize-3d',
+  guide: 'digitize-3d',
+  tip: 'Draw 3D lines and polygons by marking their vertices in two photos or more',
+  label: 'Digitize 3D',
+  icon: 'line-3d',
+  activeKey: 'digitize3d',
+  needs: ['sparse'],
+}
+const DIGITIZE_3D_TAB = { ...DIGITIZE_3D, label: 'Digitize\n3D', labelId: 'digitize-3d-tab' }
 const EDIT_GCPS_TAB = { ...EDIT_GCPS, label: 'Edit\nGCPs', labelId: 'edit-gcps-tab' }
 
 // Shared between Reconstruct/Export and the raster tab's object actions.
@@ -158,6 +170,8 @@ export function measureMenu() {
       needs: ['measureHost'],
       blurb: 'Show, reopen and export saved results',
     },
+    { section: 'Photos' },
+    { ...DIGITIZE_3D, blurb: 'Lines and polygons in 3D, marked in two photos or more' },
     { section: 'Clouds & meshes' },
     {
       id: 'measure-3d',
@@ -1201,6 +1215,14 @@ export const TABS = [
             icon: 'ruler',
             needs: ['measurements'],
           },
+          {
+            id: 'export-lines3d',
+            guide: 'digitize-3d',
+            tip: 'The lines of Digitize 3D as DXF, Shapefile, GeoPackage, GeoJSON or KML',
+            label: '3D\nLines',
+            icon: 'line-3d',
+            needs: ['lines3d'],
+          },
         ],
       },
       {
@@ -1744,6 +1766,7 @@ export const PICTURE_TAB = {
             needs: ['imageView'],
           },
           EDIT_GCPS_TAB,
+          DIGITIZE_3D_TAB,
         ],
       },
     ],

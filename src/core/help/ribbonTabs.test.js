@@ -195,6 +195,7 @@ describe('one home per tool', () => {
       [
         'img-mask-edit',
         'edit-gcps',
+        'digitize-3d',
         'view-select-rect',
         'view-select-lasso',
         'set-region',
@@ -220,8 +221,10 @@ describe('one home per tool', () => {
       ...rasterTab({ kind: 'dem', imported: true }).groups,
       ...rasterTab({ kind: 'ortho', imported: false }).groups,
     ])
-    expect(elsewhere.filter((c) => isTool(c) && !(c.id in HOMES)).map((c) => c.id)).toEqual([])
-    for (const id of ['view-select-rect', 'measure-length', 'measure-volume', 'mesh-measure'])
+    // Digitize 3D, a mode of the photo in front, is offered on the Picture tab too.
+    expect(elsewhere.filter((c) => isTool(c) && !(c.id in HOMES)).map((c) => c.id)).toEqual(['digitize-3d'])
+    expect(leafCommands(PICTURE_TAB.groups).some((c) => c.id === 'digitize-3d')).toBe(true)
+    for (const id of ['view-select-rect', 'digitize-3d', 'measure-length', 'measure-volume', 'mesh-measure'])
       expect(toolIds.has(id), id).toBe(true)
   })
 

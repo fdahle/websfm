@@ -26,6 +26,16 @@ export default {
     title: 'GCP entfernen?',
     message: 'GCP „{name}“ mit allen Bildbeobachtungen entfernen? Das lässt sich nicht rückgängig machen.',
   },
+  removeLine3d: {
+    title: '3D-Linie entfernen?',
+    message:
+      '„{name}“ mit {n, plural, one {# Stützpunkt} other {# Stützpunkten}} und allen Markierungen entfernen? Das lässt sich nicht rückgängig machen.',
+  },
+  removeVertex3d: {
+    title: 'Stützpunkt entfernen?',
+    message:
+      'Stützpunkt {n, number} von „{name}“ mit seinen Markierungen in {photos, plural, one {# Foto} other {# Fotos}} entfernen? Das lässt sich nicht rückgängig machen.',
+  },
   removeMark: { title: 'Markierung entfernen?', message: 'Die Markierung von „{gcp}“ in „{image}“ entfernen?' },
   removeLayer: {
     title: 'Ebene entfernen?',

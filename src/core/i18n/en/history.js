@@ -10,7 +10,7 @@ export default {
   notAll: 'Photos, models and products are not in these backups. Export Project saves the whole project.',
   open: 'Restore a backup…',
   loading: 'Reading the backups…',
-  none: 'No backups yet. WebSfM makes one by itself when you change GCPs, scale bars, sensors, camera positions, measurements, vector layers or workflows you entered earlier.',
+  none: 'No backups yet. WebSfM makes one by itself when you change GCPs, scale bars, sensors, camera positions, measurements, vector layers, 3D lines or workflows you entered earlier.',
   now: 'Now',
   nothingNow: 'none',
   effect: 'Restoring {list}',
@@ -34,6 +34,7 @@ export default {
     scalebars: 'Scale bars',
     measurements: 'Measurements',
     footprints: 'Vector layers',
+    vectors3d: '3D lines',
     workflows: 'Workflows',
   },
   summary: {
@@ -43,6 +44,7 @@ export default {
     scalebars: '{n, plural, one {# scale bar} other {# scale bars}}',
     measurements: '{n, plural, one {# measurement} other {# measurements}}',
     footprints: '{n, plural, one {# layer} other {# layers}}',
+    vectors3d: '{n, plural, one {# 3D line} other {# 3D lines}}',
     workflows: '{n, plural, one {# workflow} other {# workflows}}',
   },
   confirm: {

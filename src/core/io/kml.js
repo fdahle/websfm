@@ -5,7 +5,9 @@
 // globe viewers. KML is longitude/latitude on WGS 84 only, so the caller passes
 // `toLonLat` ([x, y] in the project CRS → [lon, lat]). Polygons are named by their
 // image, as the GeoJSON export names them; a contour line carries its elevation. Both
-// lie on the ground (KML's default altitude mode): footprints have no height. One over the
+// lie on the ground (KML's default altitude mode): footprints have no height. A set
+// digitized in the photos has one at every point: `toLonLat` gives it back with the
+// position ([lon, lat, height above sea level]) and it is drawn there. One over the
 // 180° meridian is cut there, its parts in one placemark.
 
 import { cutGeometry } from './antimeridian.js'
@@ -17,12 +19,14 @@ const esc = (s) =>
   )
 
 export function vectorSetToKml(set, { toLonLat }) {
-  const lonLat = (path) => path.map((c) => toLonLat([c[0], c[1]]))
-  const coords = (path) => path.map(([lon, lat]) => `${lon},${lat}`).join(' ')
+  const heights = set?.source === 'digitized'
+  const mode = heights ? '<altitudeMode>absolute</altitudeMode>' : ''
+  const lonLat = (path) => path.map((c) => toLonLat(c.slice(0, heights ? 3 : 2)))
+  const coords = (path) => path.map((c) => c.join(',')).join(' ')
   const ring = (r) => `<LinearRing><coordinates>${coords(r)}</coordinates></LinearRing>`
   const closed = (r) => {
     const [a, b] = [r[0], r[r.length - 1]]
-    return a && b && (a[0] !== b[0] || a[1] !== b[1]) ? [...r, a] : r
+    return a && b && a.some((v, i) => v !== b[i]) ? [...r, a] : r
   }
   const together = (parts) => (parts.length > 1 ? `<MultiGeometry>${parts.join('')}</MultiGeometry>` : parts[0])
   const placemarks = []
@@ -31,7 +35,7 @@ export function vectorSetToKml(set, { toLonLat }) {
       const g = cutGeometry({ type: 'Polygon', coordinates: fp.rings.map((r) => lonLat(closed(r))) })
       const polygons = (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).map(
         ([outer, ...holes]) =>
-          `<Polygon><outerBoundaryIs>${ring(outer)}</outerBoundaryIs>` +
+          `<Polygon>${mode}<outerBoundaryIs>${ring(outer)}</outerBoundaryIs>` +
           holes.map((h) => `<innerBoundaryIs>${ring(h)}</innerBoundaryIs>`).join('') +
           `</Polygon>`,
       )
@@ -42,7 +46,7 @@ export function vectorSetToKml(set, { toLonLat }) {
     const lines = (paths) => {
       const g = cutGeometry({ type: 'MultiLineString', coordinates: paths.map(lonLat) })
       const parts = g.type === 'LineString' ? [g.coordinates] : g.coordinates
-      return together(parts.map((path) => `<LineString><coordinates>${coords(path)}</coordinates></LineString>`))
+      return together(parts.map((path) => `<LineString>${mode}<coordinates>${coords(path)}</coordinates></LineString>`))
     }
     // An imported line keeps its parts together, as GeoJSON's MultiLineString; contour
     // pieces are placemarks of their own, as the GeoJSON export writes them.

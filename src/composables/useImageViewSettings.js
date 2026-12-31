@@ -22,7 +22,7 @@ import { ref } from 'vue'
 // Invariants mirrored from App.vue's toggle handlers, enforced here so a corrupted or
 // hand-edited storage entry can't restore an impossible combination:
 //   - mask and depth overlays are mutually exclusive
-//   - mask-edit and gcp-edit are mutually exclusive
+//   - mask-edit, gcp-edit and digitize3d are mutually exclusive
 const STORAGE_KEY = 'imageViewToggles'
 
 const DEFAULTS = {
@@ -34,6 +34,7 @@ const DEFAULTS = {
   showResiduals: false, // per-observation reprojection residual vectors (WS3)
   maskEdit: false,
   gcpEdit: false,
+  digitize3d: false, // Tools ▸ Measure ▸ Digitize 3D: a click marks a line's vertex (useDigitize3d)
 }
 
 function normalize(p) {
@@ -45,6 +46,7 @@ function normalize(p) {
     out.showDepth = false
   }
   if (out.gcpEdit) out.showGcps = true
+  if (out.maskEdit || out.gcpEdit) out.digitize3d = false
   return out
 }
 

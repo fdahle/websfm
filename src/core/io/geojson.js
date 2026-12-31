@@ -222,21 +222,26 @@ export function geoJsonToLines(features, nameKey) {
 // member as the contour export does — the import reads it to seed its CRS picker.
 // With `reproject` ([x, y] → [longitude, latitude]) they are WGS 84 instead, as
 // RFC 7946 has them, with no `crs` member.
+// Lines and polygons digitized in the photos (core/sfm/digitize3d.js digitizedSet) keep the
+// height of every point, and how well they are measured (`measured`) as properties.
 export function polygonSetToGeoJson(set, { crs = null, reproject = null } = {}) {
-  const xy = reproject ?? ((c) => [c[0], c[1]])
+  const digitized = set?.source === 'digitized'
+  const xy = reproject ?? ((c) => c.slice(0, digitized ? 3 : 2))
   const close = (ring) => {
     const [a, b] = [ring[0], ring[ring.length - 1]]
-    return a && b && (a[0] !== b[0] || a[1] !== b[1]) ? [...ring, [a[0], a[1]]] : ring
+    return a && b && a.some((v, i) => v !== b[i]) ? [...ring, [...a]] : ring
   }
-  const imported = set?.source === 'imported'
+  const whole = set?.source === 'imported' || digitized // one feature each, named
   const lineFeatures = (set?.footprints ?? [])
     .filter((fp) => fp.lines?.length)
     .flatMap((fp) =>
-      imported
+      whole
         ? [
             {
               type: 'Feature',
-              properties: { name: fp.name ?? null, elevation: fp.level ?? null },
+              properties: digitized
+                ? { name: fp.name ?? null, ...fp.measured }
+                : { name: fp.name ?? null, elevation: fp.level ?? null },
               geometry:
                 fp.lines.length === 1
                   ? { type: 'LineString', coordinates: fp.lines[0].map(xy) }
@@ -253,7 +258,7 @@ export function polygonSetToGeoJson(set, { crs = null, reproject = null } = {}) 
     .filter((fp) => fp.rings?.length)
     .map((fp) => ({
       type: 'Feature',
-      properties: { name: fp.imageName ?? fp.name ?? null },
+      properties: { name: fp.imageName ?? fp.name ?? null, ...fp.measured },
       geometry: { type: 'Polygon', coordinates: fp.rings.map((ring) => close(ring.map(xy))) },
     }))
   const fc = { type: 'FeatureCollection', name: set?.name ?? null, features: [...polygonFeatures, ...lineFeatures] }

@@ -23,6 +23,7 @@ export default {
       marker: 'Marker',
       footprint: 'Footprint',
       polygons: 'Polygons',
+      lines3d: '3D lines',
       contours: 'Contours',
       lines: 'Lines',
     },

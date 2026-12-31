@@ -46,6 +46,7 @@ import { useConfirmations } from './composables/useConfirmations.js'
 import { useProjectLifecycle } from './composables/useProjectLifecycle.js'
 import { closeTopModal } from './composables/useModalStack.js'
 import { useGcpEditing } from './composables/useGcpEditing.js'
+import { useDigitize3d } from './composables/useDigitize3d.js'
 import { useModelTools } from './composables/useModelTools.js'
 import { useFiducialTools } from './composables/useFiducialTools.js'
 import { useRasterTabs } from './composables/useRasterTabs.js'
@@ -223,6 +224,9 @@ const {
   activeImageGcpGuides,
   allGcpsBrief,
 } = useGcpEditing({ activeTab, openImageTab, openGcpTab, closeTab })
+
+// Tools ▸ Measure ▸ Digitize 3D: lines marked in the photos.
+const digitize3d = reactive(useDigitize3d({ activeTab, openImageTab }))
 
 // Quality Report hub: open on a given section.
 function openQuality(section = 'overview') {
@@ -617,6 +621,7 @@ onMounted(async () => {
         const tab = activeTab.value
         if (tab?.type === 'image' && imageViewPrefs.value.maskEdit) patchImageView({ maskEdit: false })
         else if (tab?.type === 'image' && imageViewPrefs.value.gcpEdit) exitGcpEdit()
+        else if (tab?.type === 'image' && digitize3d.active) digitize3d.stop()
         // A 3D tool only from the 3D view: on another tab it is out of sight.
         else if (tab?.id === 'viewer' && exitModelTool()) {
           /* left the active 3D tool */
@@ -753,6 +758,7 @@ const {
   downloadRasterOriginal,
   downloadImageOriginal,
   openVectorExport,
+  openLines3dExport,
   openFootprintExport,
   exportContours,
   exportTerrain,
@@ -853,6 +859,8 @@ const {
   confirmRemoveGcpObservation,
   confirmRemoveVectorSet,
   confirmRemoveFootprints,
+  confirmRemoveLine3d,
+  confirmRemoveVertex3d,
   confirmClearKeypoints,
   confirmRemoveMatches,
 } = useConfirmations({ closeTabForImage, closeTabForRaster, removeGcpAndCloseTab, removeGcpObservation })
@@ -974,12 +982,14 @@ const { handleCommand, pickSfmFiles, pickSfmFolder, pickInteropSource, pickProje
     openFiducialCalibrate,
     refreshGcpReport,
     openQuality,
+    digitize3d,
   },
   exports: {
     exportKind,
     downloadRasterOriginal,
     openFootprintExport,
     openMeasurementExport,
+    openLines3dExport,
     openProductExport,
   },
   removals: { confirmRemoveRaster, confirmRemoveProduct, requestRemoveImages, confirmRemoveFootprints },
@@ -1036,6 +1046,11 @@ installScriptApi(
 // read store state themselves; this is the composed state and handlers they need
 // (appContext.js).
 provideAppContext({
+  // Digitize 3D's tool, and what its toolbox asks for.
+  digitize3d,
+  openLines3dExport,
+  confirmRemoveLine3d,
+  confirmRemoveVertex3d,
   activateTab,
   // The 3D view keeps a tool open through a run its toolbox started (WorkspaceView).
   progressFromTool,

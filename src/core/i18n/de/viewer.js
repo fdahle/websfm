@@ -19,6 +19,7 @@ export default {
       marker: 'Marker',
       footprint: 'Footprint',
       polygons: 'Polygone',
+      lines3d: '3D-Linien',
       contours: 'Höhenlinien',
       lines: 'Linien',
     },

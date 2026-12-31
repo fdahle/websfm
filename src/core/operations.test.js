@@ -325,6 +325,7 @@ describe('operations: an edit is its console command', () => {
       input[name] = {
         item: `${name} one`,
         gcp: `GCP ${name}`,
+        image: 'IMG 0003.JPG',
         items: [`${name} one`, "O'Brien"],
         images: ['IMG 0001.JPG', 'IMG_0002.JPG'],
         name: 'New "quoted" name',

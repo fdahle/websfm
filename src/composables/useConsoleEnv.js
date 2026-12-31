@@ -15,6 +15,7 @@ import { useWorkflowsStore } from '../stores/useWorkflowsStore.js'
 import { useSensorsStore } from '../stores/useSensorsStore.js'
 import { useFootprintsStore } from '../stores/useFootprintsStore.js'
 import { useScaleBarsStore } from '../stores/useScaleBarsStore.js'
+import { useVectors3dStore } from '../stores/useVectors3dStore.js'
 import { useProjectsStore } from '../stores/useProjectsStore.js'
 import { tuningOverrides, setTuningOverride } from '../stores/tuningOverrides.js'
 import { boxFromDegrees } from '../core/areaBox.js'
@@ -57,6 +58,7 @@ export function useConsoleEnv({
   const sensors = useSensorsStore()
   const footprints = useFootprintsStore()
   const scaleBars = useScaleBarsStore()
+  const lines3d = useVectors3dStore()
 
   // The lists an edit command names its objects from (core/help/consoleEdits.js).
   const named = (list, nameOf = (x) => x.name) => list.map((x) => ({ id: x.id, name: nameOf(x), ref: x }))
@@ -68,6 +70,7 @@ export function useConsoleEnv({
     layers: () => named(footprints.sets),
     gcps: () => named(gcps.gcps),
     scalebars: () => named(scaleBars.bars),
+    lines3d: () => named(lines3d.lines),
     workflows: () => named(workflows.workflows),
     views: () => named(recon.savedViews),
   }
@@ -186,6 +189,29 @@ export function useConsoleEnv({
       enable: ([list]) => list.forEach((g) => gcps.setGcpEnabled(g.id, true)),
       disable: ([list]) => list.forEach((g) => gcps.setGcpEnabled(g.id, false)),
       remove: ([list]) => list.forEach((g) => gcps.removeGcp(g.id)),
+    },
+    line3d: {
+      'add': ([name, kind]) => void lines3d.addLine({ name, kind: kind ?? 'line' }),
+      'mark'([line, vertex, image, px, py]) {
+        const n = line.ref.vertices.length
+        if (!Number.isInteger(vertex) || vertex < 1 || vertex > n + 1)
+          return { text: `"${line.name}" has ${n} vertices: give 1 to ${n + 1}`, level: 'error' }
+        const { width, height } = image.ref.meta ?? {}
+        if (px < 0 || py < 0 || px > width || py > height)
+          return { text: `${image.name} is ${width} × ${height} px: (${px}, ${py}) is outside it`, level: 'error' }
+        lines3d.setMark(line.id, line.ref.vertices[vertex - 1]?.id ?? null, { imageId: image.id, px, py })
+      },
+      'unmark': ([line, vertex, image]) =>
+        lines3d.removeMark(line.id, line.ref.vertices[vertex - 1]?.id, image.id)
+          ? undefined
+          : { text: `"${line.name}": vertex ${vertex} has no mark in ${image.name}`, level: 'error' },
+      'remove-vertex': ([line, vertex]) =>
+        lines3d.removeVertex(line.id, line.ref.vertices[vertex - 1]?.id)
+          ? undefined
+          : { text: `"${line.name}" has no vertex ${vertex}`, level: 'error' },
+      'kind': ([line, kind]) => lines3d.setKind(line.id, kind) || `"${line.name}" is a ${kind} already`,
+      'rename': ([line, name]) => lines3d.renameLine(line.id, name) || `"${line.name}" keeps its name`,
+      'remove': ([list]) => list.forEach((l) => lines3d.removeLine(l.id)),
     },
     scalebar: {
       add: ([a, b, length, unit]) => {

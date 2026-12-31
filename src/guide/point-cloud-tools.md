@@ -41,6 +41,8 @@ In **Tools ▸ Measure ▾**:
   mesh. Lengths are split into horizontal and height parts; an area gives its surface
   and its footprint. Click a length or area to copy it. **Save** keeps a measurement;
   **Export…** writes them as CSV or GeoJSON.
+- **Digitize 3D** draws lines and polygons with a height at every vertex, marked in the
+  photos instead of on the cloud ([Digitize 3D](guide:digitize-3d)).
 - **Distance to reference…** gives every point its distance to another cloud or a mesh,
   signed where the reference has normals, coloured blue → red for change detection.
   The distance is kept as an attribute and exported with the cloud

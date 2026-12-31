@@ -1149,6 +1149,11 @@ defineExpose({
   background: rgba(14, 99, 156, 0.2);
   border: 1.5px solid rgba(14, 99, 156, 0.8);
 }
+.legend-dot.line3d {
+  height: 0;
+  width: 14px;
+  border-top: 2px solid rgba(0, 150, 215, 0.95);
+}
 .legend-dot.contour {
   height: 0;
   width: 14px;

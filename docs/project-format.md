@@ -81,6 +81,7 @@ cannot be recomputed at all.
 | `data/scalebars.json` | `useScaleBarsStore` | scale bars between two markers | user data |
 | `data/measurements.json` | `useMeasurementsStore` | saved measurements | user data |
 | `data/footprints.json` | `useFootprintsStore` | vector sets: image footprints, contours, imported polygons and lines, boxes marked on a map | a run, or user data (imports) |
+| `data/vectors3d.json` | `useVectors3dStore` | 3D lines and polygons digitized in the photos: each vertex's image marks, no positions (they are triangulated when needed); absent: none | user data |
 | `data/workflows.json` | `useWorkflowsStore` | Workflow Builder graphs and their run records | user data |
 | `internal/runs/<stage>.json` | the stage's run (detect, match, depth) | a run journal while the run is under way ([`runJournal.js`](../src/core/runJournal.js)); left behind by a tab that died, it lets the run continue; never archived | — |
 | `internal/log.ndjson`, `internal/log-<nnnn>.ndjson` | `useLogStore` | the console, one line per entry: `log.ndjson` is appended to, and past 4 MiB it moves aside as the next numbered segment, the oldest beyond 15 removed ([`log.js`](../src/utils/opfs/log.js)); a version that knows only `log.ndjson` reads the newest segment; never archived, copied with a move between storages | — |

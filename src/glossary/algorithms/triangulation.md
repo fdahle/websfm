@@ -34,6 +34,6 @@ Two things decide whether the result is trustworthy:
 Triangulation runs at several points in the pipeline: creating new
 [tie points](help:tie-point) as each camera registers, re-triangulating existing
 ones after [bundle adjustment](help:bundle-adjustment) has improved the poses
-(better poses mean previously failed points now succeed), and placing a
-[GCP](help:ground-control-point) into the reconstruction's frame from its
-marked observations.
+(better poses mean previously failed points now succeed), and placing what you mark
+by hand, a [GCP](help:ground-control-point) or a vertex of
+[Digitize 3D](guide:digitize-3d), into the reconstruction's frame.

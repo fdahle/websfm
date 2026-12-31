@@ -171,7 +171,7 @@ export function argCompletionsFor(env) {
       if (!e) return []
       const done = splitArgs(rest).length - (/\s$/.test(rest) || !rest ? 0 : 1)
       const kind = e.actions[cmd.edit.action].args[Math.min(done, e.actions[cmd.edit.action].args.length - 1)] ?? ''
-      const list = /^images/.test(kind) ? 'images' : /^gcp/.test(kind) ? 'gcps' : /^item/.test(kind) ? e.list : null
+      const list = /^image/.test(kind) ? 'images' : /^gcp/.test(kind) ? 'gcps' : /^item/.test(kind) ? e.list : null
       // The token being typed: the last one, unless a space closed it.
       const last = [...rest.matchAll(/"[^"]*"?|'[^']*'?|\S+/g)].at(-1)
       const part = last && last.index + last[0].length === rest.length ? last[0] : ''

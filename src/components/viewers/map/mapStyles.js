@@ -130,7 +130,11 @@ const footprintSelectedStyle = new Style({
 const lineStyle = new Style({ stroke: new Stroke({ color: 'rgba(160, 90, 30, 0.85)', width: 1 }) })
 const lineIndexStyle = new Style({ stroke: new Stroke({ color: 'rgba(160, 90, 30, 0.95)', width: 2 }) })
 
+// Digitize 3D's lines and outlines, in the blue they have in the photos and the 3D view.
+const digitizedStyle = new Style({ stroke: new Stroke({ color: 'rgba(0, 150, 215, 0.95)', width: 2.2 }) })
+
 export function footprintStyle(feature, selectedId) {
+  if (feature.get('digitized')) return digitizedStyle
   const index = feature.get('lineIndex')
   if (index != null) return index ? lineIndexStyle : lineStyle
   return feature.get('imgId') && feature.get('imgId') === selectedId ? footprintSelectedStyle : footprintNormalStyle

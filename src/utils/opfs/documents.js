@@ -246,6 +246,32 @@ export async function deleteMeasurements(projectId) {
   })
 }
 
+// ── Lines digitized in the photos (Tools ▸ Measure ▸ Digitize 3D) ───────────────────────
+// JSON: { lines: [{ id, name, kind, vertices: [{ id, marks: [{ imageId, px, py }] }] }] }
+// The marks alone: a vertex's 3D position is triangulated from them, never stored.
+export async function saveVectors3d(projectId, data) {
+  return trackPersistence('saveVectors3d:' + String(projectId), async () => {
+    checkNotHeld(projectId, `${DATA_DIR}/vectors3d.json`)
+    await writeDoc(projectId, 'vectors3d.json', data)
+  })
+}
+export async function loadVectors3d(projectId) {
+  return loadDoc(projectId, 'vectors3d.json')
+}
+export async function deleteVectors3d(projectId) {
+  return trackPersistence('deleteVectors3d:' + String(projectId), async () => {
+    checkNotHeld(projectId, `${DATA_DIR}/vectors3d.json`)
+    try {
+      const dir = await dataDir(projectId)
+      // Its last version goes into the history first, whatever its age.
+      await keepVersion(projectId, 'vectors3d.json', dir, { force: true }).catch(() => {})
+      await dir.removeEntry('vectors3d.json')
+    } catch (error) {
+      ignoreMissing(error)
+    }
+  })
+}
+
 // ── Workflow builder ──────────────────────────────────────────────────────────
 // JSON: { workflows: Workflow[], activeId, runs: immutable execution snapshots[] }
 

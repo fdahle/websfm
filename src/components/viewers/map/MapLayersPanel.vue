@@ -9,6 +9,7 @@ import Icon from '../../Icon.vue'
 import { useExternalStore } from '../../../stores/useExternalStore.js'
 import { useReconstructionStore } from '../../../stores/useReconstructionStore.js'
 import { useFootprintsStore } from '../../../stores/useFootprintsStore.js'
+import { useVectors3dStore } from '../../../stores/useVectors3dStore.js'
 import { useImagesStore } from '../../../stores/useImagesStore.js'
 import { productLabel, productLayerId, productMapBlocker } from '../../../core/products/productLayers.js'
 import { mapLayerIds, moveMapLayer } from '../../../core/products/mapOrder.js'
@@ -38,11 +39,12 @@ const { rasterProducts, productLayers, mapOrder, mapHidden, imageLayer } = store
 const { selectedId: selectedImageId } = storeToRefs(useImagesStore())
 const vectors = useFootprintsStore()
 const { sets: vectorSets } = storeToRefs(vectors)
+const lines3d = useVectors3dStore()
 
 const canMapRaster = (r) => !!r.previewDataUrl && !!r.crs && !r.crsUnresolved
 
 // One row per layer on the map: { id, name, icon, kind, opacity, blocked, remove(),
-// fade(opacity) }, and the Photos row's `mode` (which photos it draws).
+// fade(opacity) } (the last two null where a layer has neither), and the Photos row's `mode` (which photos it draws).
 const rowsById = computed(() => {
   const rows = new Map()
   for (const r of rasters.value) {
@@ -87,6 +89,13 @@ const rowsById = computed(() => {
       remove: () => vectors.setSetVisible(s.id, false),
       fade: (opacity) => vectors.setSetOpacity(s.id, opacity),
     })
+  }
+  // The lines of Digitize 3D are on the map while the project has any: hidden here, removed
+  // in the tool.
+  if (lines3d.layerSet) {
+    const id = vectorLayerId(lines3d.layerSet.id)
+    const kind = t('mapLayers.kind.lines3d')
+    rows.set(id, { id, name: lines3d.layerSet.name, icon: 'line-3d', kind, opacity: 1, blocked: '' })
   }
   if (imageLayer.value?.visible) {
     rows.set(IMAGE_LAYER_ID, {
@@ -211,6 +220,7 @@ function onDragEnd() {
           </button>
         </span>
         <button
+          v-if="row.remove"
           class="remove-btn"
           :aria-label="t('mapLayers.remove.label', { name: row.name })"
           :title="t('mapLayers.remove.title')"
@@ -234,6 +244,7 @@ function onDragEnd() {
       </div>
       <div class="settings-row">
         <input
+          v-if="selected.fade"
           type="range"
           min="0"
           max="1"
@@ -244,7 +255,9 @@ function onDragEnd() {
           :title="t('mapLayers.opacity.title')"
           @input="selected.fade(Number($event.target.value))"
         />
-        <span class="opacity-pct">{{ t('mapLayers.opacity.value', { v: selected.opacity }) }}</span>
+        <span v-if="selected.fade" class="opacity-pct">{{
+          t('mapLayers.opacity.value', { v: selected.opacity })
+        }}</span>
         <button
           class="link-btn"
           :disabled="!selected.shown"

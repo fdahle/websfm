@@ -56,6 +56,7 @@ const ITEM_NAMES = {
   layers: 'layer',
   gcps: 'gcp',
   scalebars: 'scalebar',
+  lines3d: 'line3d',
   workflows: 'workflow',
   views: 'view',
 }
@@ -64,6 +65,7 @@ const ARG_NAMES = {
   items: (e) => e.list,
   images: () => 'images',
   gcp: () => 'gcp',
+  image: () => 'image',
   name: () => 'name',
   number: () => 'value',
   numbers6: () => 'box',
@@ -114,6 +116,8 @@ function argSchema(edit, spec, kind) {
       return { type: 'array', minItems: 1, items: { type: 'string', minLength: 1 }, description: `${noun} names.` }
     case 'images':
       return { type: 'array', minItems: 1, items: { type: 'string', minLength: 1 }, description: 'Photo names.' }
+    case 'image':
+      return { type: 'string', minLength: 1, description: "The photo's name, as the project lists it." }
     case 'gcp':
       return { type: 'string', minLength: 1, description: 'A marker or GCP, by name.' }
     case 'name':
@@ -244,7 +248,7 @@ function checkName(name, v) {
 }
 
 function checkArg(spec, name, kind, v) {
-  if (kind === 'item' || kind === 'gcp' || kind === 'name') return checkName(name, v)
+  if (kind === 'item' || kind === 'gcp' || kind === 'image' || kind === 'name') return checkName(name, v)
   if (kind === 'items' || kind === 'images') {
     const list = Array.isArray(v) ? v : [v]
     const out = []

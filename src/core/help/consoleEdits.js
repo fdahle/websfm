@@ -17,6 +17,7 @@
 //   item     one existing object of the noun's list, by name
 //   items    one or more of them
 //   images   one or more photos, by name
+//   image    one photo, by name (`gcp` likewise: one GCP or marker)
 //   name     a new name (one argument: quote it when it has spaces)
 //   number   a number
 //   numbers6 six numbers
@@ -238,6 +239,42 @@ export const EDITS = [
     },
   },
   {
+    noun: 'line3d',
+    list: 'lines3d',
+    needs: ['project'],
+    actions: {
+      'add': {
+        args: ['name', 'choice?'],
+        names: ['name', 'kind'],
+        options: ['line', 'polygon'],
+        help: 'Add a 3D line, or a closed polygon, to mark in the photos (Tools ▸ Measure ▸ Digitize 3D)',
+      },
+      'mark': {
+        args: ['item', 'number', 'image', 'number', 'number'],
+        names: ['line', 'vertex', 'image', 'x', 'y'],
+        help: 'Mark a vertex (1, 2, …; one more than there are adds it) in a photo, at a pixel',
+      },
+      'unmark': {
+        args: ['item', 'number', 'image'],
+        names: ['line', 'vertex', 'image'],
+        help: 'Remove a vertex’s mark in a photo (its last mark takes the vertex with it)',
+      },
+      'remove-vertex': {
+        args: ['item', 'number'],
+        names: ['line', 'vertex'],
+        help: 'Remove a vertex of a 3D line with its marks',
+      },
+      'kind': {
+        args: ['item', 'choice'],
+        names: ['line', 'kind'],
+        options: ['line', 'polygon'],
+        help: 'Make a 3D line a closed polygon, or a polygon an open line',
+      },
+      'rename': { args: ['item', 'name'], help: 'Rename a 3D line' },
+      'remove': { args: ['items'], help: 'Remove 3D lines and their marks' },
+    },
+  },
+  {
     noun: 'matches',
     needs: ['matches'],
     actions: {
@@ -282,6 +319,7 @@ export const LIST_NOUNS = {
   layers: 'layer',
   gcps: 'GCP',
   scalebars: 'scale bar',
+  lines3d: '3D line',
   workflows: 'workflow',
   views: 'saved view',
 }
@@ -291,6 +329,7 @@ const ARG_LABELS = {
   item: (e) => `<${LIST_NOUNS[e.list]}>`,
   items: (e) => `<${LIST_NOUNS[e.list]}> …`,
   images: () => '<image> …',
+  image: () => '<image>',
   gcp: () => '<GCP>',
   name: () => '<new name>',
   number: () => '<number>',
@@ -359,7 +398,7 @@ export function findNamed(items, query, noun = 'item') {
 // An edit that takes something out of the project (a product, GCPs, every match, the
 // region, a photo's mask). The assistant's card asks once more before it runs one, and the
 // operation registry marks it destructive.
-const REMOVING_ACTIONS = new Set(['remove', 'clear', 'delete'])
+const REMOVING_ACTIONS = new Set(['remove', 'clear', 'delete', 'remove-vertex', 'unmark'])
 export const editRemoves = (action) => REMOVING_ACTIONS.has(action)
 
 // An edit that changes only what is on screen (a view, a product shown or hidden, its
@@ -431,8 +470,8 @@ export function parseEditArgs(edit, action, tokens, lists) {
       }
       return { error: 'usage' }
     }
-    if (kind === 'item' || kind === 'gcp') {
-      const r = named(kind === 'gcp' ? 'gcps' : edit.list, tokens[i++])
+    if (kind === 'item' || kind === 'gcp' || kind === 'image') {
+      const r = named({ gcp: 'gcps', image: 'images' }[kind] ?? edit.list, tokens[i++])
       if (r.error) return r
       out.push(r.item)
     } else if (kind === 'items' || kind === 'images') {

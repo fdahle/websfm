@@ -53,6 +53,7 @@ const LISTS = {
   'scalebars.json': ['bars', 'id'],
   'measurements.json': ['records', 'id'],
   'footprints.json': ['sets', 'id'],
+  'vectors3d.json': ['lines', 'id'],
   'workflows.json': ['workflows', 'id'],
 }
 const listOf = (doc, data) => {

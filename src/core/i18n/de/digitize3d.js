@@ -1,0 +1,55 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
+export default {
+  title: '3D digitalisieren',
+  close: 'Digitalisieren beenden',
+  newLine: '＋ Neue Linie',
+  newLineTip: 'Eine offene Linie: ein First, ein Bordstein, eine Böschungskante',
+  newPolygon: '＋ Neues Polygon',
+  newPolygonTip: 'Ein geschlossener Umriss: ein Dach, ein Gebäude, eine Grube',
+  click: {
+    notAligned: 'Dieses Foto ist nicht im Sparse-Modell. Öffnen Sie ein ausgerichtetes.',
+    newLine:
+      'Klicken Sie auf den ersten Stützpunkt {kind, select, polygon {eines neuen Polygons} other {einer neuen Linie}}',
+    newVertex: 'Klicken Sie auf den nächsten Stützpunkt von „{name}“',
+    mark: 'Klicken Sie in diesem Foto auf Stützpunkt {n, number} von „{name}“',
+    move: 'Klicken Sie dorthin, wo Stützpunkt {n, number} von „{name}“ liegt, um die Markierung zu verschieben',
+  },
+  lines: 'Linien ({n, number})',
+  vertices: 'Stützpunkte von „{name}“',
+  pickLine: 'An „{name}“ zeichnen',
+  removeLine: 'Diese Linie entfernen…',
+  removeVertex: 'Diesen Stützpunkt entfernen…',
+  selectVertex: 'Diesen Stützpunkt im geöffneten Foto markieren',
+  noLines: 'Noch keine Linien.',
+  vertex: {
+    photos: '{n, plural, one {# Foto} other {# Fotos}}',
+    solved: '{n, plural, one {# Foto} other {# Fotos}} · {rms, number, ::.0} px',
+    here: 'In diesem Foto markiert',
+    notHere: 'In diesem Foto nicht markiert',
+  },
+  why: {
+    none: 'Keines seiner Fotos ist im Sparse-Modell',
+    one: 'Markieren Sie ihn in einem zweiten Foto, damit er eine 3D-Position bekommt',
+    oneAligned: 'Nur eines seiner Fotos ist im Sparse-Modell: Markieren Sie ihn in einem weiteren ausgerichteten Foto',
+    failed: 'Die Markierungen treffen sich nicht vor den Fotos: Eine davon liegt auf einem anderen Merkmal',
+    angle:
+      'Unsicher: Seine Fotos blicken aus fast derselben Richtung ({deg, number, ::.0}° Abstand). Markieren Sie ihn in einem weiter entfernten Foto',
+    rms: 'Unsicher: Seine Markierungen weichen um {px, number, ::.0} px voneinander ab. Prüfen Sie, ob alle auf demselben Merkmal liegen',
+  },
+  next: 'Nächstes Foto',
+  nextTip: '{name} öffnen, das Stützpunkt {n, number} unter einem guten Winkel zeigen sollte',
+  nextNone: 'Kein anderes ausgerichtetes Foto zeigt diesen Stützpunkt',
+  nextNoVertex: 'Klicken Sie zuerst auf einen Stützpunkt',
+  length: 'Länge',
+  perimeter: 'Umfang',
+  lengthValue: '{v, number, ::.00} {unit}',
+  modelUnits: 'Modelleinheiten',
+  closed: 'Geschlossen',
+  closedTip: 'Den letzten Stützpunkt mit dem ersten verbinden: ein Polygon statt einer Linie',
+  showIn3d: 'In der 3D-Ansicht zeigen',
+  export: 'Exportieren…',
+  exportTip: 'Die Linien als DXF, Shapefile, GeoPackage, GeoJSON oder KML, mit einer Höhe an jedem Stützpunkt',
+  exportNone: 'Noch keine Linie hat Stützpunkte mit 3D-Position: Markieren Sie sie in einem zweiten Foto',
+}

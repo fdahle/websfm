@@ -449,3 +449,78 @@ describe('a polygon cut at the 180° meridian', () => {
     expect(vectorsToDxf(layer).match(/^POLYLINE$/gm)).toHaveLength(4)
   })
 })
+
+describe('features with a height at every point', () => {
+  const ridge = [
+    [X, Y, 412.25],
+    [X + 10, Y + 2, 413.5],
+    [X + 20, Y, 412],
+  ]
+  // A wall seen from the side: two corners over each other, twice.
+  const wall = [
+    [X, Y, 400],
+    [X + 8, Y + 1, 400],
+    [X + 8, Y + 1, 406],
+    [X, Y, 406],
+    [X, Y, 400],
+  ]
+  const measured = { vertices: 3, rms_px: 0.42, min_angle_deg: 12.5 }
+  const layer3d = fc(
+    { ...polygon('Wall', [wall]), properties: { name: 'Wall', ...measured, vertices: 4 } },
+    {
+      type: 'Feature',
+      properties: { name: 'Ridge', ...measured },
+      geometry: { type: 'LineString', coordinates: ridge },
+    },
+  )
+  const sorted = (ring) => ring.map((p) => p.join()).sort()
+
+  it('keep them in a Shapefile: PolygonZ and PolyLineZ, with their columns', () => {
+    const files = vectorsToShapefiles(layer3d, { base: 'v' })
+    const part = (name) => files.find((f) => f.name === name).data
+    for (const [base, type] of [
+      ['v', 15],
+      ['v_lines', 13],
+    ]) {
+      const dv = new DataView(part(`${base}.shp`).buffer)
+      expect(dv.getInt32(32, true)).toBe(type)
+      expect(dv.getInt32(24, false) * 2).toBe(part(`${base}.shp`).length)
+    }
+    const dv = new DataView(part('v_lines.shp').buffer)
+    expect([dv.getFloat64(68, true), dv.getFloat64(76, true)]).toEqual([412, 413.5]) // the file's Z range
+    const lines = readShapefile({ shp: part('v_lines.shp'), dbf: part('v_lines.dbf') }).features
+    expect(lines[0].geometry.coordinates).toEqual(ridge)
+    expect(lines[0].properties).toMatchObject({ name: 'Ridge', vertices: 3, rms_px: 0.42, min_angle: 12.5 })
+    const [poly] = readShapefile({ shp: part('v.shp'), dbf: part('v.dbf') }).features
+    expect(sorted(poly.geometry.coordinates[0])).toEqual(sorted(wall))
+  })
+
+  it('keep them in a GeoPackage, whose column says so', async () => {
+    const sqlite3 = await sqlite3InitModule({ print: () => {}, printErr: () => {} })
+    const layers = readGeoPackage(sqlite3, writeGeoPackage(sqlite3, layer3d, { table: 'v' }))
+    const of = (type) => layers.flatMap((l) => l.features).find((f) => f.geometry.type === type)
+    expect(of('LineString').geometry.coordinates).toEqual(ridge)
+    expect(of('Polygon').geometry.coordinates).toEqual([wall])
+    expect(of('LineString').properties).toMatchObject({ name: 'Ridge', rms_px: 0.42 })
+    const { bytes } = gpkgGeometry(layer3d.features[1].geometry, 25832, { z: true })
+    expect(new DataView(bytes.buffer).getUint32(41, true)).toBe(1002) // LineString Z
+  })
+
+  it('keep them in DXF as 3D polylines, a wall with its four corners', () => {
+    const lines = vectorsToDxf(layer3d)
+      .split('\n')
+      .map((s) => s.trim())
+    const at = lines.flatMap((v, i) => (v === 'POLYLINE' ? [i] : []))
+    const flag = (i) => Number(lines[lines.indexOf('70', i) + 1])
+    expect(at.map(flag)).toEqual([8 | 1, 8]) // 3D and closed; 3D
+    const vertices = lines.slice(at[0], at[1]).filter((v, i, a) => v === 'VERTEX' && a[i - 1] === '0')
+    expect(vertices).toHaveLength(4)
+    expect(lines).toContain('413.5')
+  })
+
+  it('are 2D again when any point has none', () => {
+    const mixed = fc(layer3d.features[1], line(400, false, [[X, Y], [X + 1, Y]])) // prettier-ignore
+    const dv = new DataView(vectorsToShapefiles(mixed)[0].data.buffer)
+    expect(dv.getInt32(32, true)).toBe(3)
+  })
+})

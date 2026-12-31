@@ -54,6 +54,12 @@ export function makeFootprintFeature(fp) {
     'footprintName',
     fp.lines ? (fp.level != null ? `${lineName} · ${fp.level}` : lineName) : (fp.imageName ?? fp.setName ?? fp.name),
   )
+  // A line or outline of Digitize 3D: its own name and style (mapStyles.js).
+  if (fp.setSource === 'digitized') {
+    f.set('digitized', true)
+    f.set('lineIndex', false)
+    f.set('footprintName', fp.name)
+  }
   if (fp.imageId) f.set('imgId', fp.imageId)
   return f
 }

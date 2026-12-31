@@ -18,6 +18,7 @@ export default {
     ortho: 'Orthophoto',
     contours: 'Contour lines',
     polygons: 'Polygons',
+    lines3d: 'Digitized 3D lines',
     photos: 'Source images on the ground',
   },
   // The Photos layer's name in the list.

@@ -10,7 +10,7 @@ export default {
     'Fotos, Modelle und Produkte sind nicht in diesen Sicherungen. Projekt exportieren speichert das ganze Projekt.',
   open: 'Sicherung wiederherstellen…',
   loading: 'Die Sicherungen werden gelesen…',
-  none: 'Noch keine Sicherungen. WebSfM legt von selbst eine an, wenn Sie früher eingegebene GCPs, Maßstäbe, Sensoren, Kamerapositionen, Messungen, Vektorebenen oder Workflows ändern.',
+  none: 'Noch keine Sicherungen. WebSfM legt von selbst eine an, wenn Sie früher eingegebene GCPs, Maßstäbe, Sensoren, Kamerapositionen, Messungen, Vektorebenen, 3D-Linien oder Workflows ändern.',
   now: 'Jetzt',
   nothingNow: 'keine',
   effect: 'Wiederherstellen {list}',
@@ -34,6 +34,7 @@ export default {
     scalebars: 'Maßstäbe',
     measurements: 'Messungen',
     footprints: 'Vektorebenen',
+    vectors3d: '3D-Linien',
     workflows: 'Workflows',
   },
   summary: {
@@ -43,6 +44,7 @@ export default {
     scalebars: '{n, plural, one {# Maßstab} other {# Maßstäbe}}',
     measurements: '{n, plural, one {# Messung} other {# Messungen}}',
     footprints: '{n, plural, one {# Ebene} other {# Ebenen}}',
+    vectors3d: '{n, plural, one {# 3D-Linie} other {# 3D-Linien}}',
     workflows: '{n, plural, one {# Workflow} other {# Workflows}}',
   },
   confirm: {

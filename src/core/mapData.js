@@ -103,7 +103,7 @@ export function linkedImageOf(feature, images) {
  * GPS circles are drawn only for images without a camera position. A layer switched
  * off in the ribbon leaves the legend too. `footprints` is the footprint overlay;
  * `vectorLayers` the vector layers in the stack ([{ kind: 'lines' | 'polygons', source }]):
- * contours from the DEM read "Contours", an imported line file "Lines".
+ * contours from the DEM read "Contours", an imported line file "Lines", the lines of Digitize 3D "3D lines".
  */
 export function mapLegend({
   gpsImages = [],
@@ -132,7 +132,8 @@ export function mapLegend({
   }
   if (showFootprints && footprints.length) add('footprint', 'footprint')
   if (vectorLayers.some((l) => l.kind === 'polygons')) add('footprint', 'polygons')
-  const lines = vectorLayers.filter((l) => l.kind === 'lines')
+  if (vectorLayers.some((l) => l.source === 'digitized')) add('line3d', 'lines3d')
+  const lines = vectorLayers.filter((l) => l.kind === 'lines' && l.source !== 'digitized')
   if (lines.some((l) => l.source !== 'imported')) add('contour', 'contours')
   if (lines.some((l) => l.source === 'imported')) add('contour', 'lines')
   return out

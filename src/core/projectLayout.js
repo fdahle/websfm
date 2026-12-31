@@ -26,6 +26,7 @@ export const DATA_DOCUMENTS = [
   'scalebars.json',
   'measurements.json',
   'footprints.json',
+  'vectors3d.json',
   'workflows.json',
 ]
 

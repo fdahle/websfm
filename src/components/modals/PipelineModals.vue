@@ -18,6 +18,7 @@ import { useMeasurementsStore } from '../../stores/useMeasurementsStore.js'
 import { useMatchesStore } from '../../stores/useMatchesStore.js'
 import { useSensorsStore } from '../../stores/useSensorsStore.js'
 import { useFootprintsStore } from '../../stores/useFootprintsStore.js'
+import { useVectors3dStore } from '../../stores/useVectors3dStore.js'
 import { useAppContext } from '../../appContext.js'
 import { tilesSubject } from '../../core/products/tiles3d.js'
 import { classEntries } from '../../core/products/cloudStyle.js'
@@ -417,9 +418,17 @@ const footprintsStore = useFootprintsStore()
 // Co-register DEM: the DEMs (the main one first), the reference DEMs, the polygon
 // layers that can mark stable ground.
 const { demRasters: referenceDems, rasters: allReferenceRasters } = storeToRefs(useExternalStore())
-const shareVectorLayers = computed(() =>
-  footprintsStore.sets.filter((s) => !(s.source === 'computed' && s.kind !== 'lines') && s.visible !== false),
-)
+const lines3dStore = useVectors3dStore()
+const shareVectorLayers = computed(() => [
+  ...footprintsStore.sets.filter((s) => !(s.source === 'computed' && s.kind !== 'lines') && s.visible !== false),
+  ...(lines3dStore.layerSet ? [lines3dStore.layerSet] : []),
+])
+// The CRS an export's own coordinates are in ('' for none): 3D lines have the project's
+// only through a georeference.
+const exportCrs = computed(() => {
+  if (exportTargetVectorSet.value?.source === 'digitized' && !lines3dStore.layerSet) return ''
+  return currentCrs.value && currentCrs.value !== 'local' ? currentCrs.value : ''
+})
 const demProducts = computed(() => {
   const all = reconstructionStore.rasterProducts.filter((p) => p.kind === 'dem')
   return [...all.filter((p) => p.id === dem.value?.id), ...all.filter((p) => p.id !== dem.value?.id)]
@@ -591,7 +600,7 @@ const exportingFootprints = computed(
       :tiles-subject="exportTilesSubject"
       :name-base="exportNameBase"
       :sources="exportSources"
-      :project-crs="currentCrs && currentCrs !== 'local' ? currentCrs : ''"
+      :project-crs="exportCrs"
       :footprints="exportingFootprints"
       :choices="exportChoices"
       :target="exportTargetCloud?.id ?? exportTargetProduct?.id ?? ''"

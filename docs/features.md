@@ -128,6 +128,7 @@ product or an imported raster is open in front.
 | Tools ▸ Measure | Profile | Elevation profile along a line (DEM). | [Build DEM](../src/guide/dem.md) |
 | Tools ▸ Measure | Volume | Cut / fill against a base surface (DEM). | [Build DEM](../src/guide/dem.md) |
 | Tools ▸ Measure | Saved measurements | Show, reopen and export saved results. | [Build DEM](../src/guide/dem.md) |
+| Tools ▸ Measure | Digitize 3D | Lines and polygons in 3D, marked in two photos or more. | [Digitize 3D](../src/guide/digitize-3d.md) |
 | Tools ▸ Measure | Measure in 3D | Distance, height and surface area picked on clouds and meshes. | [Point Cloud Tools](../src/guide/point-cloud-tools.md) |
 | Tools ▸ Measure | Distance to reference… | Per-point distance to another cloud or a mesh (change detection). | [Distance to Reference](../src/guide/cloud-distance.md) |
 | Tools ▸ Measure | Section… | Cut a thin slice and export it as a 2D profile. | [Point Cloud Tools](../src/guide/point-cloud-tools.md) |
@@ -162,6 +163,7 @@ product or an imported raster is open in front.
 | Export ▸ Geometry | Point Cloud | A point cloud as PLY, LAS, LAZ, COPC, E57 or XYZ. | [Export Point Cloud](../src/guide/export-point-cloud.md) |
 | Export ▸ Geometry | Mesh | A mesh as PLY, glTF, OBJ or STL. | [Export Mesh](../src/guide/export-mesh.md) |
 | Export ▸ Geometry | Measurements | Saved measurements as CSV or GeoJSON. | [Build DEM](../src/guide/dem.md) |
+| Export ▸ Geometry | 3D Lines | The lines of Digitize 3D as DXF, Shapefile, GeoPackage, GeoJSON or KML. | [Digitize 3D](../src/guide/digitize-3d.md) |
 | Export ▸ Products | DEM | A DEM as GeoTIFF, Cloud-Optimized GeoTIFF, ESRI ASCII grid or hillshade PNG. Aerial projects only. | [Build DEM](../src/guide/dem.md) |
 | Export ▸ Products | Ortho | An orthophoto as GeoTIFF, Cloud-Optimized GeoTIFF, PNG or JPEG, MBTiles or XYZ tiles. Aerial projects only. | [Build Orthophoto](../src/guide/orthophoto.md) |
 | Export ▸ Interoperability | SfM Project | The cameras, features and sparse model for COLMAP, OpenMVG, VisualSFM, Metashape or NeRF tools. | [Import an SfM project](../src/guide/import-sfm.md) |
