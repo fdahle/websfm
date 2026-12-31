@@ -92,6 +92,23 @@ describe('resolveK (intrinsics resolution)', () => {
     expect(good.filmWidthOk).toBe(true)
   })
 
+  // A 4 mm wide sensor over 800 px with an 8 mm lens: fx = 1600 px, unlike the default guess.
+  // The unit is a number or the text the EXIF reader writes for it.
+  it.each([
+    ['inches', 2, 5080],
+    ['inches in words', 'Inch', 5080],
+    ['centimetres', 3, 2000],
+    ['centimetres in words', 'Centimeter', 2000],
+    ['millimetres', 4, 200],
+    ['micrometres', 5, 0.2],
+    ['no absolute unit (taken as inches)', 'No absolute unit of measurement', 5080],
+    ['an unknown unit (taken as inches)', 99, 5080],
+    ['no unit (inches by default)', null, 5080],
+  ])('reads the sensor width from a focal-plane resolution in %s', (_name, unit, res) => {
+    const exif = { width: 800, height: 600, focalLength: 8, focalPlaneXRes: res, focalPlaneResUnit: unit }
+    expect(resolveK(exif).fx).toBeCloseTo(1600, 6)
+  })
+
   it('converts an mm focal via film/sensor format width (film camera)', () => {
     // 152mm focal on a 228mm (9") format, scanned to 10137px wide.
     const K = resolveK(meta, { width: 10137, focal: 152, focalUnit: 'mm', sensorWidthMm: 228 })

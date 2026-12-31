@@ -157,17 +157,22 @@ function sensorWidthFromDb(meta) {
   return null
 }
 
+// EXIF FocalPlaneResolutionUnit → millimetres. exifr writes inches and centimetres in words
+// ('Inch', 'Centimeter') and leaves 4 (mm) and 5 (µm) as numbers, and a saved project holds
+// whichever it got. Inches are the tag's default: no unit and any other value count as them.
+const FOCAL_PLANE_UNIT_MM = { 3: 10, Centimeter: 10, 4: 1, 5: 0.001 }
+const focalPlaneUnitMm = (unit) => FOCAL_PLANE_UNIT_MM[unit] ?? 25.4
+
 // Physical sensor width (mm) from EXIF focal-plane resolution (how exiftool/COLMAP
-// derive sensor size), else a make/model table. FocalPlaneResolutionUnit: 2=inch,
-// 3=cm, 4=mm. Returns null when nothing usable is available.
+// derive sensor size), else a make/model table. Returns null when nothing usable is
+// available.
 export function sensorWidthMm(meta) {
   const res = meta?.focalPlaneXRes
   // FocalPlaneXResolution is along the sensor's width: the displayed height of a photo
   // decoded turned by 90° (EXIF orientation 5–8).
   const w = orientationNumber(meta?.orientation) >= 5 ? meta?.height : meta?.width
   if (res && w) {
-    const unitMm = meta?.focalPlaneResUnit === 3 ? 10 : meta?.focalPlaneResUnit === 4 ? 1 : 25.4
-    const mm = (w / res) * unitMm
+    const mm = (w / res) * focalPlaneUnitMm(meta?.focalPlaneResUnit)
     if (mm > 1 && mm < 80) return mm // reject implausible values from bad EXIF
   }
   return sensorWidthFromDb(meta)
