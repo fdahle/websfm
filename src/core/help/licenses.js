@@ -252,6 +252,15 @@ export const INCLUDED = [
         use: 'The Antarctic coastline in the glossary figure on polar map projections',
         notice: 'Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com.',
       },
+      {
+        // Fetched when asked for, not shipped (core/gem15.js)
+        name: 'GEM-15',
+        license: 'CC BY 4.0',
+        url: 'https://doi.org/10.31223/X55N75',
+        use: 'A reference DEM that Georeference and Co-register DEM can fetch',
+        notice: 'This dataset is produced by Google.',
+        textFiles: ['licenses/data/CC-BY-4.0.txt'],
+      },
       // The example projects' photos (core/examples.js), downloaded when one is opened.
       // CC0 asks for nothing, but the people who flew and shared them are credited here,
       // in the project picker and in each download's CREDITS.txt.

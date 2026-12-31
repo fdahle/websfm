@@ -12,6 +12,8 @@ import { attributeBuffers } from '../../core/io/cloudAttributes.js'
 import { GeoTIFF, fromArrayBuffer, fromBlob, fromUrl } from 'geotiff'
 import { stretchBands } from '../../core/sentinel2.js'
 import { mosaicDem, mosaicGrid, tileNextTo, tileWindow } from '../../core/copernicusDem.js'
+import { ensureProjection, transformer } from '../../core/crs.js'
+import { boxIn, gem15Grid, joinGem15 } from '../../core/gem15.js'
 import { splitWindow } from '../../core/io/projectRasterWindow.js'
 import { rasterWindow, overviewLayout } from '../../core/io/rasterWindow.js'
 import { geoTransformFromTags, nodataForSampleType } from '../../core/io/rasterSample.js'
@@ -159,6 +161,87 @@ export function makeIoOps({ lazCodec = null } = {}) {
     const buffer = bytes.buffer.byteLength === bytes.byteLength ? bytes.buffer : bytes.slice().buffer
     return {
       result: { bytes: buffer, width: grid.width, height: grid.height, tiles: windows.length, min, max },
+      transfer: [buffer],
+    }
+  }
+  // GEM-15 (core/gem15.js): the 1° cells over a box, each read over HTTP ranges for its
+  // window only, joined on one 15 m grid in `crs` (UTM) and written as a tiled, deflated
+  // Float32 GeoTIFF (NaN no data). One worker, as fetchCopDemMosaic: the network is the wait.
+  // args: [{ hrefs: string[], bbox: [w, s, e, n] (degrees), crs, maxPx }]
+  //   → { bytes: ArrayBuffer, width, height, min, max, filled (share of cells with a height) }
+  //     | { tooWide: km } | { empty: true }
+  async function fetchGem15Mosaic([{ hrefs, bbox, crs, maxPx }]) {
+    await ensureProjection(crs)
+    const grid = gem15Grid(boxIn(bbox, transformer('EPSG:4326', crs)), { maxPx })
+    if (grid.tooWide) return { result: grid }
+    const windows = (
+      await Promise.all(
+        hrefs.map(async (href) => {
+          const image = await (await fromUrl(href)).getImage()
+          const geo = await readGeoTransform(image, image.fileDirectory)
+          const own = readCrs(image.getGeoKeys() ?? {})
+          if (!geo || !own) throw new Error('a GEM-15 cell carries no position')
+          await ensureProjection(own)
+          const tile = {
+            west: geo.originX,
+            north: geo.originY,
+            dx: geo.scaleX,
+            dy: -geo.scaleY,
+            width: image.getWidth(),
+            height: image.getHeight(),
+          }
+          // Two cells more on each side, for the bilinear step at the edges.
+          const at = boxIn(bbox, transformer('EPSG:4326', own))
+          const win = tileWindow(tile, [
+            at.west - 2 * tile.dx,
+            at.south - 2 * tile.dy,
+            at.east + 2 * tile.dx,
+            at.north + 2 * tile.dy,
+          ])
+          if (!win) return null
+          const [data] = await image.readRasters({ window: [win.x0, win.y0, win.x1, win.y1], samples: [0] })
+          return {
+            west: tile.west + win.x0 * tile.dx,
+            north: tile.north - win.y0 * tile.dy,
+            dx: tile.dx,
+            dy: tile.dy,
+            width: win.x1 - win.x0,
+            height: win.y1 - win.y0,
+            data: data instanceof Float32Array ? data : Float32Array.from(data),
+            project: own === crs ? null : transformer(crs, own),
+          }
+        }),
+      )
+    ).filter(Boolean)
+    const data = joinGem15(windows, grid)
+    let min = Infinity,
+      max = -Infinity,
+      filled = 0
+    for (const v of data) {
+      if (!Number.isFinite(v)) continue
+      filled++
+      if (v < min) min = v
+      if (v > max) max = v
+    }
+    if (!filled) return { result: { empty: true } }
+    const bytes = await writeCogDeflate(
+      {
+        width: grid.width,
+        height: grid.height,
+        samples: [{ bits: 32, format: 3 }],
+        photometric: 1,
+        data,
+        pixelScale: [grid.dx, grid.dy, 0],
+        tiepoint: [0, 0, 0, grid.west, grid.north, 0],
+        geoKeys: geoKeysForEpsg(Number(crs.slice(5)), false),
+        gdalNoData: 'nan',
+        tileSize: 256,
+      },
+      deflateBytes,
+    )
+    const buffer = bytes.buffer.byteLength === bytes.byteLength ? bytes.buffer : bytes.slice().buffer
+    return {
+      result: { bytes: buffer, width: grid.width, height: grid.height, min, max, filled: filled / data.length },
       transfer: [buffer],
     }
   }
@@ -696,6 +779,7 @@ export function makeIoOps({ lazCodec = null } = {}) {
     prepareRasterCog,
     fetchSentinel2Window,
     fetchCopDemMosaic,
+    fetchGem15Mosaic,
   }
 }
 

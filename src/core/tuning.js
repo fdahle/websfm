@@ -2013,6 +2013,8 @@ export const COP_DEM_TUNING = {
   minPadDeg: 0.01,
   // At most this many 1″ cells a side (about 180 km, a 140 MB grid).
   maxPx: 6000,
+  // At most this many cells a side of Google's 15 m reference DEM (60 km).
+  gem15MaxPx: 4000,
 }
 
 // Classify Points ▸ vegetation and buildings (core/products/pointClasses.js). Lengths

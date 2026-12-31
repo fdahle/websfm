@@ -53,10 +53,17 @@ export default {
   lasLimit: 'LAS/LAZ import exceeds the 1 GiB working-memory limit; split or subsample the cloud first',
   copernicus: {
     noCrs: 'The DEM has no coordinate system: georeference the model and build the DEM in the project CRS',
-    noArea: 'The project has no camera positions or GCPs to fetch the Copernicus DEM around',
+    noArea: 'The project has no camera positions or GCPs to fetch a reference DEM around',
     pole: 'The area reaches around a pole, where the Copernicus DEM cannot be joined into one reference; import a reference DEM of the area instead',
     noTile: 'The Copernicus DEM has no tile over this area (open sea has none)',
     offline: 'Copernicus DEM: no connection to the Planetary Computer',
+  },
+  gem15: {
+    noCell:
+      'GEM-15 has no heights over this area (it does not cover every country, nor water and snow); use the Copernicus DEM',
+    tooWide:
+      'The area with its margin is about {km, number} km across; GEM-15 is read up to {max, number} km. Use the Copernicus DEM',
+    offline: 'GEM-15: no connection to Google Cloud Storage',
   },
   clipTooLarge:
     'The clip area spans {w, number}×{h, number} px of the orthophoto; a clip holds at most {max, number} px. Clip a smaller area, or export the COG and clip it in a GIS',

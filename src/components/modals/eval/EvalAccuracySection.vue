@@ -26,6 +26,8 @@ import { sampleDemAtGcpsFull } from '../../../utils/demCogSample.js'
 import { geoidUndulationAt } from '../../../utils/geoidAt.js'
 import { datumMixFindings, datumMixMessage } from '../../../core/eval/datumMix.js'
 import WarnBox from '../ui/WarnBox.vue'
+import { offersDemHold } from '../../../core/stepEffects/demHold.js'
+import { usePosesStore } from '../../../stores/usePosesStore.js'
 import { EVAL_THRESHOLDS as T } from '../../../core/eval/health.js'
 import { useLog } from '../../../composables/useLog.js'
 import { runLocked } from '../../../composables/useRunLock.js'
@@ -63,6 +65,17 @@ const TABS = computed(() => [
 const projects = useProjectsStore()
 const crsUnit = computed(() => linearCrsUnit(projects.currentCrs))
 const method = computed(() => recon.georef?.method ?? null)
+// Placed by loose camera positions alone: the way to a better height, as a button that
+// opens Georeference (it starts on Hold to a reference DEM without GCPs).
+const emit = defineEmits(['action'])
+const posesStore = usePosesStore()
+const demOffer = computed(() =>
+  offersDemHold({
+    method: method.value,
+    poses: posesStore.poses,
+    unitsPerMetre: 1 / (metresPerCrsUnit(projects.currentCrs) ?? 1),
+  }),
+)
 // Numbers in the user's language: d decimals, or n significant digits.
 const fix = (v, d) => v.toLocaleString(uiLocale(), { minimumFractionDigits: d, maximumFractionDigits: d })
 const sig = (v, n) => v.toLocaleString(uiLocale(), { minimumSignificantDigits: n, maximumSignificantDigits: n })
@@ -667,6 +680,12 @@ const demColumns = [
   <WarnBox v-for="(m, i) in datumWarnings" :key="i">
     <strong>{{ t('evalAccuracy.datumMix.title') }}.</strong> {{ tx(m) }}
   </WarnBox>
+  <div v-if="demOffer" class="dem-offer">
+    <p>{{ t('evalAccuracy.demOffer.text') }}</p>
+    <button class="btn" :title="t('evalAccuracy.demOffer.title')" @click="emit('action', { command: 'georeference' })">
+      {{ t('evalAccuracy.demOffer.button') }}
+    </button>
+  </div>
   <div class="seg-row">
     <button v-for="id in TABS" :key="id" class="seg-btn" :class="{ active: tab === id }" @click="tab = id">
       {{ t(`evalAccuracy.tab.${id}`) }}
@@ -813,6 +832,21 @@ const demColumns = [
   padding: 24px;
   text-align: center;
   color: var(--text-dim);
+}
+.dem-offer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.dem-offer p {
+  flex: 1;
+  margin: 0;
+}
+.dem-offer .btn {
+  flex-shrink: 0;
 }
 .eval-note {
   font-size: 11px;

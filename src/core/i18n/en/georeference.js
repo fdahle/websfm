@@ -66,11 +66,7 @@ export default {
   hold: {
     reference: 'Reference DEM',
     noneImported: 'None imported',
-    noReference: 'Import a reference DEM (Import ▸ Reference DEM / Ortho), or fetch the Copernicus DEM below',
-    fetchHint: 'Or fetch the free global Copernicus DEM (from TanDEM-X) around the camera positions and GCPs.',
-    fetching: 'Fetching…',
-    fetchingCop: 'Fetching the Copernicus DEM…',
-    copernicus: 'Copernicus DEM (30 m)',
+    noReference: 'Import a reference DEM (Import ▸ Reference DEM / Ortho), or fetch one below',
     noPlaces: 'Needs camera positions or GCPs to know where to fetch.',
     sigma: 'Height uncertainty (m)',
     stable: 'Stable ground',
@@ -93,7 +89,7 @@ export default {
         '(ice, pits, new buildings) is better left out with a layer of stable ground.',
     },
     blocked: {
-      noReference: 'Import a reference DEM (Import ▸ Reference DEM / Ortho), or fetch the Copernicus DEM.',
+      noReference: 'Import a reference DEM (Import ▸ Reference DEM / Ortho), or fetch one.',
       sigma: 'The height uncertainty must be above 0.',
     },
   },

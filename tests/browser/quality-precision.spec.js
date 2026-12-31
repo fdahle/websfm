@@ -11,10 +11,7 @@ import { readFileSync } from 'node:fs'
 // the section's script.
 const fixture = readFileSync(new URL('../fixtures/projects/v1/aukerman-5.websfm', import.meta.url))
 
-test('Quality Report shows the precision, the control check and correlated lens terms', async ({ page }, info) => {
-  const errors = []
-  page.on('pageerror', (e) => errors.push(e.message))
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+async function openFixture(page) {
   await page.goto('/')
   await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?._instance?.setupState)
   await page.evaluate((b64) => {
@@ -33,6 +30,13 @@ test('Quality Report shows the precision, the control check and correlated lens 
   }
   await expect(page.locator('.toast', { hasText: 'Project opened' })).toBeVisible({ timeout: 60_000 })
   await expect(page.locator('.loading-overlay')).toHaveCount(0)
+}
+
+test('Quality Report shows the precision, the control check and correlated lens terms', async ({ page }, info) => {
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+  await openFixture(page)
 
   const open = (section) =>
     page.evaluate(async (section) => {
@@ -125,4 +129,32 @@ test('Quality Report shows the precision, the control check and correlated lens 
   await setPrecision({ stage: 'positions', status: 'singular' })
   await expect(bericht.getByText('Keine Präzision für diesen Lauf')).toBeVisible()
   expect(errors).toEqual([])
+})
+
+test('Accuracy offers a reference DEM where loose camera positions alone place the model', async ({ page }) => {
+  await openFixture(page)
+  const place = (sigma) =>
+    page.evaluate(async (sigma) => {
+      const projects = (await import('/src/stores/useProjectsStore.js')).useProjectsStore()
+      const recon = (await import('/src/stores/useReconstructionStore.js')).useReconstructionStore()
+      const { usePosesStore } = await import('/src/stores/usePosesStore.js')
+      const modals = (await import('/src/stores/useModalsStore.js')).useModalsStore()
+      await projects.setProjectCrs(projects.currentProjectId, 'EPSG:32617')
+      for (const p of usePosesStore().poses) p.accuracyX = p.accuracyY = p.accuracyZ = sigma
+      await recon.georeference()
+      modals.qualitySection = 'accuracy'
+      modals.qualityOpen = true
+      return recon.georef?.method
+    }, sigma)
+  // RTK positions place it better than a free DEM: no offer.
+  expect(await place(0.03)).toBe('poses')
+  const report = page.getByRole('dialog', { name: 'Quality Report' })
+  await expect(report.getByRole('button', { name: 'Pose Residuals' })).toBeVisible()
+  const offer = report.getByRole('button', { name: 'Hold to a reference DEM…' })
+  await expect(offer).toHaveCount(0)
+  await place(5)
+  await offer.click()
+  const georef = page.getByRole('dialog', { name: 'Georeference' })
+  await expect(georef.locator('.choice-card[data-id="dem"]')).toHaveAttribute('aria-checked', 'true')
+  await expect(georef.getByRole('button', { name: /^Fetch/ }).first()).toBeEnabled()
 })

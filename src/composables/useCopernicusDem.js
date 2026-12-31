@@ -27,7 +27,7 @@ import { msg, userError } from '../core/i18n/msg.js'
 
 // The DEM's extent in lon/lat, from a 5 × 5 grid of points over it (a projection's
 // curvature, near a pole, can put the extremes between the corners), padded.
-async function lonLatBox(dem) {
+export async function demLonLatBox(dem) {
   if (!dem?.crs || dem.crs === 'local' || !(dem.gsd > 0)) throw userError(msg('error.copernicus.noCrs'))
   await ensureProjection(dem.crs)
   const points = []
@@ -56,7 +56,7 @@ async function getJson(url, init, what) {
 
 // → the imported reference DEM's record.
 export async function fetchCopernicusDem(dem, opts = {}) {
-  return fetchCopernicusDemIn(await lonLatBox(dem), dem.name, opts)
+  return fetchCopernicusDemIn(await demLonLatBox(dem), dem.name, opts)
 }
 
 // Georeference ▸ Hold to a reference DEM: over the project's camera positions and GCPs

@@ -9,6 +9,7 @@ import SettingsField from '../ui/SettingsField.vue'
 import SettingsStep from '../ui/SettingsStep.vue'
 import SettingsGroup from '../ui/SettingsGroup.vue'
 import ChoiceCards from '../ui/ChoiceCards.vue'
+import ReferenceDemFetch from '../ui/ReferenceDemFetch.vue'
 import FieldHelp from '../../guide/FieldHelp.vue'
 import { DEM_HOLD_DEFAULTS } from '../../../core/defaults.user.js'
 import { demHoldEffects } from '../../../core/stepEffects/demHold.js'
@@ -18,9 +19,7 @@ import {
   georeferenceFitEffect,
 } from '../../../core/stepEffects/georeference.js'
 import { crsInfo, ensureProjection, isGeographic, transform } from '../../../core/crs.js'
-import { fetchCopernicusDemAround } from '../../../composables/useCopernicusDem.js'
-import { useLog } from '../../../composables/useLog.js'
-import { t, tx, txError } from '../../../composables/useI18n.js'
+import { t, tx } from '../../../composables/useI18n.js'
 
 // Georeference (Reconstruct ▸ Georeference…): adjust the reconstruction with GCPs, hold
 // it to a reference DEM (F13: both re-run the reconstruction through the Reconstruct
@@ -36,7 +35,7 @@ const props = defineProps({
   poseCount: { type: Number, default: 0 },
   projectCrs: { type: String, default: '' },
   // Imported reference DEMs, polygon layers for stable ground, and the camera
-  // positions and GCPs as [x, y] in the project CRS (where to fetch a Copernicus DEM).
+  // positions and GCPs as [x, y] in the project CRS (where to fetch a reference DEM).
   references: { type: Array, default: () => [] },
   layers: { type: Array, default: () => [] },
   places: { type: Array, default: () => [] },
@@ -93,35 +92,16 @@ const hold = computed(() =>
   ),
 )
 
-// Without a reference DEM of one's own: the Copernicus DEM around the camera positions
-// and GCPs (composables/useCopernicusDem.js), then chosen here.
-const { log } = useLog()
-const fetching = ref(false),
-  fetchError = ref('')
-async function fetchCopDem() {
-  fetching.value = true
-  fetchError.value = ''
-  try {
-    const crs = props.projectCrs
-    if (crs !== 'EPSG:4326') await ensureProjection(crs)
-    const lonLats = props.places.map((p) => (crs === 'EPSG:4326' ? p : transform(p, crs, 'EPSG:4326')))
-    const meta = await fetchCopernicusDemAround(lonLats, 'camera positions', { onLog: log })
-    referenceId.value = meta.id
-  } catch (err) {
-    fetchError.value = txError(err)
-  } finally {
-    fetching.value = false
-  }
+// Without a reference DEM of one's own: one fetched around the camera positions and GCPs
+// (ui/ReferenceDemFetch.vue), then chosen here.
+async function aroundPlaces() {
+  const crs = props.projectCrs
+  if (crs !== 'EPSG:4326') await ensureProjection(crs)
+  const lonLats = props.places.map((p) => (crs === 'EPSG:4326' ? p : transform(p, crs, 'EPSG:4326')))
+  return { lonLats, name: 'camera positions' }
 }
-
-const fetchReason = computed(() =>
-  fetching.value
-    ? t('georeference.hold.fetching')
-    : geographic.value
-      ? t('georeference.reason.degrees')
-      : !props.places.length
-        ? t('georeference.hold.noPlaces')
-        : null,
+const fetchBlocked = computed(() =>
+  geographic.value ? t('georeference.reason.degrees') : !props.places.length ? t('georeference.hold.noPlaces') : null,
 )
 
 // Why the chosen method cannot run, or null.
@@ -175,18 +155,7 @@ function run() {
             <option v-for="r in references" :key="r.id" :value="r.id">{{ r.name }}</option>
           </select>
         </SettingsField>
-        <SettingsField :hint="t('georeference.hold.fetchHint')">
-          <button
-            class="btn"
-            type="button"
-            :disabled="!places.length || geographic || fetching"
-            :title="fetchReason"
-            @click="fetchCopDem"
-          >
-            {{ fetching ? t('georeference.hold.fetchingCop') : t('georeference.hold.copernicus') }}
-          </button>
-        </SettingsField>
-        <p v-if="fetchError" class="hold-error" role="alert">{{ fetchError }}</p>
+        <ReferenceDemFetch :over="aroundPlaces" :blocked="fetchBlocked" @fetched="(m) => (referenceId = m.id)" />
         <SettingsField label-for="hold-sigma">
           <template #label
             ><FieldHelp
@@ -238,10 +207,5 @@ function run() {
 }
 .method-cards.choice-cards {
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-}
-.hold-error {
-  margin: 0;
-  font-size: 12px;
-  color: var(--danger);
 }
 </style>

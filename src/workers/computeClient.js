@@ -598,6 +598,8 @@ export const fetchSentinel2Window = (request) => call('fetchSentinel2Window', [r
 // Co-register DEM ▸ Copernicus DEM (workers/ops/io.js): the 1° tiles over a box, joined,
 // back as GeoTIFF bytes.
 export const fetchCopDemMosaic = (request) => call('fetchCopDemMosaic', [request])
+// GEM-15 (workers/ops/io.js): the 1° cells over a box on one 15 m UTM grid, likewise.
+export const fetchGem15Mosaic = (request) => call('fetchGem15Mosaic', [request])
 // Find GCPs (workers/ops/referenceGcps.js): the ortho's COG / preview and the
 // reference's original File go over as handles; the worker reads windows itself.
 export const findReferenceMatches = (request, { onLog } = {}) =>

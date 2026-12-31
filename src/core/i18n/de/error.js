@@ -56,10 +56,17 @@ export default {
   copernicus: {
     noCrs:
       'Das DEM hat kein Koordinatensystem: Georeferenzieren Sie das Modell und erstellen Sie das DEM im Projekt-CRS',
-    noArea: 'Das Projekt hat keine Kamerapositionen oder GCPs, um die das Copernicus-DEM geladen werden könnte',
+    noArea: 'Das Projekt hat keine Kamerapositionen oder GCPs, um die ein Referenz-DEM geladen werden könnte',
     pole: 'Das Gebiet reicht um einen Pol herum, wo das Copernicus-DEM nicht zu einer Referenz zusammengesetzt werden kann; importieren Sie stattdessen ein Referenz-DEM des Gebiets',
     noTile: 'Das Copernicus-DEM hat über diesem Gebiet keine Kachel (auf offener See gibt es keine)',
     offline: 'Copernicus DEM: keine Verbindung zum Planetary Computer',
+  },
+  gem15: {
+    noCell:
+      'GEM-15 hat über diesem Gebiet keine Höhen (es deckt nicht jedes Land ab, auch Wasser und Schnee nicht); nehmen Sie das Copernicus-DEM',
+    tooWide:
+      'Das Gebiet ist mit seinem Rand etwa {km, number} km breit; GEM-15 wird bis {max, number} km gelesen. Nehmen Sie das Copernicus-DEM',
+    offline: 'GEM-15: keine Verbindung zu Google Cloud Storage',
   },
   clipTooLarge:
     'Der Zuschnitt umfasst {w, number}×{h, number} px des Orthofotos; ein Zuschnitt fasst höchstens {max, number} px. Schneiden Sie einen kleineren Bereich zu oder exportieren Sie das COG und schneiden Sie es in einem GIS zu',

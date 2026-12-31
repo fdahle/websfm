@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
 
 import { describe, it, expect } from 'vitest'
-import { demHoldEffects as effects } from './demHold.js'
+import { demHoldEffects as effects, offersDemHold } from './demHold.js'
 import { renderAll } from '../i18n/index.js'
 
 const demHoldEffects = (s, p) => renderAll(effects(s, p))
@@ -33,5 +33,23 @@ describe('demHoldEffects', () => {
     expect(demHoldEffects({ sigma: 2 }, { ...project, poses: 2 }).blocked).toMatch(/three or more/)
     expect(demHoldEffects({ sigma: 2 }, { ...project, referenceName: null }).blocked).toMatch(/Import a reference/)
     expect(demHoldEffects({ sigma: 0 }, project).blocked).toMatch(/above 0/)
+  })
+})
+
+describe('offersDemHold', () => {
+  const at = (sigma, n = 5) =>
+    Array.from({ length: n }, () => ({ accuracyX: sigma, accuracyY: sigma, accuracyZ: sigma }))
+  it('offers it to a model placed by loose camera positions alone', () => {
+    expect(offersDemHold({ method: 'poses', poses: at(5) })).toBe(true)
+    expect(offersDemHold({ method: 'poses', poses: at(undefined) })).toBe(true) // no accuracy given
+    expect(offersDemHold({ method: 'poses', poses: at(0.03) })).toBe(false) // RTK
+    expect(offersDemHold({ method: 'gcps', poses: at(5) })).toBe(false)
+    expect(offersDemHold({ method: 'dem-hold', poses: at(5) })).toBe(false)
+    expect(offersDemHold()).toBe(false)
+  })
+  it('reads the accuracies in the unit of the CRS', () => {
+    // 0.2 ft is 6 cm: RTK; 0.2 m is not.
+    expect(offersDemHold({ method: 'poses', poses: at(0.2), unitsPerMetre: 1 / 0.3048 })).toBe(false)
+    expect(offersDemHold({ method: 'poses', poses: at(0.2) })).toBe(true)
   })
 })

@@ -21,8 +21,9 @@ DEM…** opens this dialog with the same reference and stable ground.
 The DEM to move onto (**Import ▸ Reference DEM / Ortho**): a lidar survey or a global
 DEM. Its [vertical datum](help:vertical-datum) is converted when both DEMs declare one;
 declare it, or the vertical shift absorbs the datum difference. Without one of your own,
-**Copernicus DEM (30 m)** fetches the free global [Copernicus DEM](help:copernicus-dem)
-over the DEM and chooses it: a few metres accurate, enough to find a larger offset.
+**Fetch** gets a free one over the DEM: the [Copernicus DEM](help:copernicus-dem) for all
+land, or [GEM-15](help:gem-15), finer and newer but not everywhere. Take its surface for a
+DEM with roofs and trees, its terrain for one of bare ground.
 
 ## Stable ground
 <!-- param: stableArea  default: All cells -->

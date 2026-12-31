@@ -124,11 +124,12 @@ what it did.
 
 ## Reference DEM to hold
 <!-- param: holdReference  default: The first imported -->
-The DEM the tie points are held to: a lidar survey or a global DEM. **Copernicus DEM
-(30 m)** fetches the free [Copernicus DEM](help:copernicus-dem) around the camera
-positions and GCPs. Declare its [vertical datum](help:vertical-datum) and your
-control's, so the heights are converted; otherwise the DEM only holds the shape, and
-your GCPs or camera positions alone set the height.
+The DEM the tie points are held to: a lidar survey or a global DEM. **Fetch** gets a free
+one around the camera positions and GCPs: the [Copernicus DEM](help:copernicus-dem) for all
+land, or [GEM-15](help:gem-15), finer and newer but not everywhere (its terrain for open
+ground, else its surface). Declare the [vertical datum](help:vertical-datum) of a DEM of your
+own and of your control, so the heights are converted; otherwise the DEM only holds the
+shape, and your GCPs or camera positions alone set the height.
 
 ## Height uncertainty
 <!-- param: holdSigma  default: The DEM's vertical accuracy, else 2 -->

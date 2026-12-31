@@ -7,6 +7,7 @@
 // Messages from core/i18n/<lang>/georeference.js.
 import { SFM_TUNING } from '../tuning.js'
 import { scoped } from '../i18n/msg.js'
+import { surveyGradePositions } from '../sfm/priorRules.js'
 
 const G = scoped('georeference')
 
@@ -52,4 +53,17 @@ export function demHoldEffects(
   else if (!referenceName) blocked = G('hold.blocked.noReference')
   else if (!(s.sigma > 0)) blocked = G('hold.blocked.sigma')
   return { reference, stable, blocked }
+}
+
+/**
+ * Whether the Quality Report offers Hold to a reference DEM: the model is placed by the
+ * camera positions (`method` 'poses', the georeference's) and they are not RTK or PPK. A
+ * drone's GPS heights can all be metres off together, which no residual shows; positions
+ * good to centimetres place the height better than a free DEM does.
+ * `poses` carry accuracyX, Y, Z in the CRS's unit, `unitsPerMetre` of which make a metre.
+ */
+export function offersDemHold({ method = null, poses = [], unitsPerMetre = 1 } = {}) {
+  if (method !== 'poses') return false
+  const priors = poses.map((p) => ({ ...p, unitsPerMetre }))
+  return !surveyGradePositions(priors, SFM_TUNING.selfCalDecentringHeldSigma, SFM_TUNING.cameraPriorBaMinCameras).held
 }

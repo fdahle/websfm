@@ -12,15 +12,14 @@ import SettingsStep from '../ui/SettingsStep.vue'
 import ShowAdvancedSettings from '../ui/ShowAdvancedSettings.vue'
 import { provideStepLayout } from '../../../composables/useStepLayout.js'
 import SegmentedControl from '../ui/SegmentedControl.vue'
+import ReferenceDemFetch from '../ui/ReferenceDemFetch.vue'
 import WarnBox from '../ui/WarnBox.vue'
 import FieldHelp from '../../guide/FieldHelp.vue'
 import { COREG_DEFAULTS } from '../../../core/defaults.user.js'
 import { coregisterEffects, coregisterShorts } from '../../../core/stepEffects/coregister.js'
 import { withShorts } from '../../../core/stepEffects/format.js'
-import { t, tx, txError } from '../../../composables/useI18n.js'
+import { t, tx } from '../../../composables/useI18n.js'
 import I18nText from '../../I18nText.vue'
-import { fetchCopernicusDem } from '../../../composables/useCopernicusDem.js'
-import { useLog } from '../../../composables/useLog.js'
 
 // Co-register DEM (Tools ▸ Products ▾): a DEM against a reference DEM on stable ground,
 // the steps xDEM chains — Nuth & Kääb's horizontal shift, a scale, the vertical shift, a
@@ -100,24 +99,10 @@ const blocked = computed(() =>
         : '',
 )
 
-// Without a reference DEM of one's own: the Copernicus DEM over this DEM, fetched and
-// imported as one (composables/useCopernicusDem.js), then chosen here.
-const { log } = useLog()
-const fetching = ref(false),
-  fetchError = ref('')
+// Without a reference DEM of one's own: one fetched over this DEM
+// (ui/ReferenceDemFetch.vue), then chosen here.
+const fetching = ref(false)
 const demInCrs = computed(() => !!dem.value?.crs && dem.value.crs !== 'local')
-async function fetchCopDem() {
-  fetching.value = true
-  fetchError.value = ''
-  try {
-    const meta = await fetchCopernicusDem(dem.value, { onLog: log })
-    referenceId.value = meta.id
-  } catch (err) {
-    fetchError.value = txError(err)
-  } finally {
-    fetching.value = false
-  }
-}
 
 function run() {
   dialog.remember()
@@ -164,18 +149,12 @@ function run() {
             <option v-for="r in references" :key="r.id" :value="r.id">{{ r.name }}</option>
           </select>
         </SettingsField>
-        <SettingsField :hint="demInCrs ? t('coregister.field.fetchHint') : t('coregister.field.noCrs')">
-          <button
-            class="btn"
-            type="button"
-            :disabled="!demInCrs || fetching"
-            :title="fetching ? t('coregister.field.fetching') : demInCrs ? null : t('coregister.field.noCrsTitle')"
-            @click="fetchCopDem"
-          >
-            {{ fetching ? t('coregister.field.fetchingCop') : t('coregister.field.copernicus') }}
-          </button>
-        </SettingsField>
-        <p v-if="fetchError" class="coreg-error" role="alert">{{ fetchError }}</p>
+        <ReferenceDemFetch
+          v-model:busy="fetching"
+          :over="() => ({ dem })"
+          :blocked="demInCrs ? null : t('coregister.field.noCrs')"
+          @fetched="(m) => (referenceId = m.id)"
+        />
       </SettingsGroup>
 
       <SettingsStep step="1" :title="t('coregister.step.stable')" :effect="effects.stable">
@@ -272,11 +251,6 @@ function run() {
 </template>
 
 <style scoped>
-.coreg-error {
-  margin: 0;
-  font-size: 12px;
-  color: var(--danger);
-}
 .current-row {
   display: flex;
   align-items: center;

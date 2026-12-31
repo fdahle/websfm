@@ -61,11 +61,7 @@ export default {
   hold: {
     reference: 'Referenz-DEM',
     noneImported: 'Keines importiert',
-    noReference: 'Ein Referenz-DEM importieren (Import ▸ Referenz-DEM / Ortho) oder unten das Copernicus-DEM laden',
-    fetchHint: 'Oder das freie globale Copernicus-DEM (aus TanDEM-X) um die Kamerapositionen und GCPs laden.',
-    fetching: 'Wird geladen…',
-    fetchingCop: 'Copernicus-DEM wird geladen…',
-    copernicus: 'Copernicus-DEM (30 m)',
+    noReference: 'Ein Referenz-DEM importieren (Import ▸ Referenz-DEM / Ortho) oder unten eines laden',
     noPlaces: 'Braucht Kamerapositionen oder GCPs, um zu wissen, wo geladen werden soll.',
     sigma: 'Höhenunsicherheit (m)',
     stable: 'Stabiler Boden',
@@ -89,7 +85,7 @@ export default {
         'seitdem verändert hat (Eis, Gruben, neue Gebäude), wird besser mit einem Layer stabilen Bodens ausgeschlossen.',
     },
     blocked: {
-      noReference: 'Ein Referenz-DEM importieren (Import ▸ Referenz-DEM / Ortho) oder das Copernicus-DEM laden.',
+      noReference: 'Ein Referenz-DEM importieren (Import ▸ Referenz-DEM / Ortho) oder eines laden.',
       sigma: 'Die Höhenunsicherheit muss über 0 liegen.',
     },
   },

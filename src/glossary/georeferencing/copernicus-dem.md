@@ -10,8 +10,7 @@ and gaps filled. Its heights are above the EGM2008 geoid
 ([vertical datum](help:vertical-datum)). TanDEM-X itself needs a registration with DLR;
 the Copernicus DEM is free for anyone.
 
-Co-register DEM can fetch it over your DEM (**Copernicus DEM (30 m)**) and use it as the
-reference: WebSfM reads only the tiles' part it needs, declares the datum, and the
+Co-register DEM and Georeference ▸ Hold to a reference DEM can fetch it as the reference: WebSfM reads only the tiles' part it needs, declares the datum, and the
 accuracy the product states (under 6 m horizontally and 4 m vertically at 90 %, so
 σ 2.8 m and 2.4 m). An area around a pole cannot be fetched as one reference: import a
 reference DEM of it instead.

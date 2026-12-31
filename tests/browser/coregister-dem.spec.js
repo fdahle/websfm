@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
 
 import { test, expect } from './fixtures.js'
+import { geoKeysForEpsg, writeGeoTiff } from '../../src/core/products/geotiff.js'
 
 // Tools ▸ Products ▸ Co-register DEM… (core/products/demCoregistration.js): a DEM 6 m
 // east and 2 m above a reference DEM of the same ridged terrain is moved back onto it,
@@ -259,5 +260,79 @@ test('co-registers the georeference by a DEM built in it', async ({ page, browse
     return { coregistered: !!recon.georef?.coregistered, t: recon.georef?.sim.t, c: recon.coregistration }
   })
   expect(removed).toEqual({ coregistered: false, t: [0, 0, 0], c: null })
+  expect(errors).toEqual([])
+})
+
+// Without a reference DEM: GEM-15 fetched from the dialog, against a stand-in for its bucket.
+// The DEM lies at 15° E, so its margin reaches into the cell to the west, which has no file.
+test('fetches GEM-15 as the reference, and says where it has none', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'one browser is enough for the dialog logic')
+  test.setTimeout(60_000)
+  const { errors } = await setupTerrain(page)
+  // One cell as the bucket names it: 15 m, UTM 33, a ramp of 1 m a cell eastwards from 100 m.
+  const W = 400,
+    H = 400,
+    WEST = 499500,
+    NORTH = 5004600
+  const heights = Float32Array.from({ length: W * H }, (_, i) => 100 + (i % W))
+  const file = Buffer.from(
+    writeGeoTiff({
+      width: W,
+      height: H,
+      samples: [{ bits: 32, format: 3 }],
+      photometric: 1,
+      data: new Uint8Array(heights.buffer),
+      pixelScale: [15, 15, 0],
+      tiepoint: [0, 0, 0, WEST, NORTH, 0],
+      geoKeys: geoKeysForEpsg(32633, false),
+    }),
+  )
+  const asked = []
+  await page.route('https://storage.googleapis.com/**', async (route) => {
+    const req = route.request()
+    const cors = {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Headers': 'range',
+      'Access-Control-Expose-Headers': 'Content-Range, Content-Length',
+    }
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors })
+    if (req.method() === 'HEAD') asked.push(new URL(req.url()).pathname.split('gem-15_v1.1.0/')[1])
+    if (!req.url().includes('/p40_p10/w15s45/dsm/')) return route.fulfill({ status: 404, headers: cors })
+    if (req.method() === 'HEAD') return route.fulfill({ status: 200, headers: cors })
+    const m = /bytes=(\d+)-(\d+)/.exec(req.headers().range ?? '')
+    const [a, b] = m ? [Number(m[1]), Math.min(file.length - 1, Number(m[2]))] : [0, file.length - 1]
+    return route.fulfill({
+      status: m ? 206 : 200,
+      headers: { ...cors, 'Content-Range': `bytes ${a}-${b}/${file.length}`, 'Content-Type': 'image/tiff' },
+      body: file.subarray(a, b + 1),
+    })
+  })
+
+  await page.evaluate(async () => {
+    const { useModalsStore } = await import('/src/stores/useModalsStore.js')
+    useModalsStore().toolModal = 'coregister-dem'
+  })
+  const dialog = page.getByRole('dialog', { name: 'Co-register DEM' })
+  const source = dialog.getByLabel('Or fetch one')
+  // Bare ground first: the stand-in has none, and the dialog says what to use instead.
+  await source.selectOption('gem15Dtm')
+  await dialog.getByRole('button', { name: 'Fetch', exact: true }).click()
+  await expect(dialog.getByRole('alert')).toContainText('GEM-15 has no heights over this area')
+  await source.selectOption('gem15Dsm')
+  await dialog.getByRole('button', { name: 'Fetch', exact: true }).click()
+  await expect(dialog.locator('#coreg-ref option:checked')).toHaveText(/^GEM-15 surface/, { timeout: 20_000 })
+  await expect(dialog.getByRole('alert')).toHaveCount(0)
+  expect(asked).toContain('p40_p10/w14s45/dsm/zall/mosaic.tif')
+
+  const got = await page.evaluate(async () => {
+    const { useExternalStore } = await import('/src/stores/useExternalStore.js')
+    const ext = useExternalStore()
+    const r = ext.rasters.find((x) => x.name.startsWith('GEM-15'))
+    const at = async (x, y) => (await ext.sampleReferenceDem(x, y, { rasterId: r.id, datum: 'geoid:EGM2008' }))?.z
+    return { crs: r.crs, datum: r.verticalDatum, sigma: r.verticalAccuracy, z: await at(501007.5, 5002007.5) }
+  })
+  // (501007.5 − 499500) / 15 = 100.5: the middle of cell 100, 200 m high.
+  expect(got).toMatchObject({ crs: 'EPSG:32633', datum: 'geoid:EGM2008', sigma: 2 })
+  expect(got.z).toBeCloseTo(200, 2)
   expect(errors).toEqual([])
 })

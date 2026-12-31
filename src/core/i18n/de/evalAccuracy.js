@@ -3,6 +3,14 @@
 
 // Qualitätsbericht ▸ Genauigkeit (components/modals/eval/EvalAccuracySection.vue).
 export default {
+  demOffer: {
+    text:
+      'Nur die Kamerapositionen platzieren dieses Modell, und ohne RTK können ihre Höhen alle zusammen um Meter zu ' +
+      'hoch oder zu tief liegen, was hier keine Zahl zeigt. Ohne GCPs gibt ein freies Referenz-DEM eine bessere Höhe, ' +
+      'wo sich das Gelände nicht stark verändert hat.',
+    button: 'An ein Referenz-DEM binden…',
+    title: 'Georeferenzieren öffnen: ein freies DEM herunterladen und das Sparse-Modell daran neu erstellen',
+  },
   tab: {
     gcps: 'GCP-Genauigkeit',
     poses: 'Posenresiduen',

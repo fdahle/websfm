@@ -87,6 +87,11 @@ in the fit. Horizontal residuals are ground distances: the map grid's scale fact
 centre) is taken out. **Control & Markers ▸ Residuals CSV** saves every control point and
 checkpoint with its residuals.
 
+A model placed by the camera positions alone, without RTK or PPK, gets a note with a button:
+drone GPS heights can all be metres off together, which no residual shows, and
+[Hold to a reference DEM](guide:georeferencing) takes the height from a free elevation model
+instead.
+
 With checkpoints, the GCP tab and the exported report give the
 [accuracy class](help:accuracy-class) figures a survey delivery is stated in: RMSE_H and
 RMSE_V with the checkpoints' declared accuracy counted in, the mean error per axis, and

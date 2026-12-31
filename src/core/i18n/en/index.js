@@ -73,6 +73,7 @@ import reflectance from './reflectance.js'
 import report from './report.js'
 import ribbon from './ribbon.js'
 import scaleBars from './scaleBars.js'
+import referenceDem from './referenceDem.js'
 import sentinel2 from './sentinel2.js'
 import settings from './settings.js'
 import sidebar from './sidebar.js'
@@ -192,6 +193,7 @@ export default {
   report,
   ribbon,
   scaleBars,
+  referenceDem,
   sentinel2,
   settings,
   sidebar,

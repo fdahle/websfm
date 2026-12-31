@@ -68,6 +68,7 @@ next to the app, and the app downloads each one when first used.
 | `scripts/figures/antarctica-110m.json` | The Antarctic part of Natural Earth's 1:110m coastline, drawn into the glossary figure `crs-polar.svg` | Public domain |
 | Example project (downloaded, not committed) | The Aukerman photos of OpenDroneMap (`odm_data_aukerman`), 42 of 77, downscaled | CC0-1.0 ([credits](scripts/examples/aukerman-CREDITS.txt)) |
 | Map backgrounds (loaded at run time, not shipped) | OpenStreetMap, Esri World Imagery, NASA GIBS | Each map shows its attribution |
+| Reference DEMs (fetched when asked for, not shipped; `src/core/copernicusDem.js`, `src/core/gem15.js`) | Copernicus DEM GLO-30 (© DLR e.V., © Airbus Defence and Space GmbH, provided under COPERNICUS by the European Union and ESA); GEM-15 (produced by Google) | Copernicus DEM licence; [CC BY 4.0](licenses/data/CC-BY-4.0.txt). The log names each when it is fetched |
 
 ## Tests, benches and docs (not in the app)
 

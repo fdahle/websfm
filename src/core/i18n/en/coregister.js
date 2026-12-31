@@ -11,13 +11,8 @@ export default {
     dem: 'DEM',
     reference: 'Reference DEM',
     noneImported: 'None imported',
-    noReference: 'No reference DEM imported: import one, or fetch the Copernicus DEM below',
-    fetchHint: 'Or fetch the free global Copernicus DEM (from TanDEM-X) over this DEM and use it as the reference.',
+    noReference: 'No reference DEM imported: import one, or fetch one below',
     noCrs: 'The DEM has no coordinate system, so no global DEM can be fetched for it.',
-    noCrsTitle: 'The DEM has no coordinate system, so no global DEM can be fetched for it',
-    fetching: 'Fetching…',
-    fetchingCop: 'Fetching the Copernicus DEM…',
-    copernicus: 'Copernicus DEM (30 m)',
     stable: 'Stable ground',
     allCells: 'All cells',
     horizontal: 'Shift east and north',
@@ -42,7 +37,7 @@ export default {
   },
   run: 'Co-register',
   disabled: {
-    fetching: 'Wait for the Copernicus DEM to arrive',
+    fetching: 'Wait for the reference DEM to arrive',
   },
   // {name}: a DEM's name, used in quotes.
   theReference: 'the reference DEM',

@@ -5,6 +5,15 @@
 // pose residuals, scale bars, the DEM against the GCPs, a reference DEM hold and the
 // precision and control check of the held solve.
 export default {
+  // The model is placed by drone GPS alone (stepEffects/demHold.js offersDemHold).
+  demOffer: {
+    text:
+      'The camera positions alone place this model, and without RTK their heights can all be metres too high or too ' +
+      'low together, which no number here shows. Without GCPs, a free reference DEM gives a better height where the ' +
+      'ground has not changed much.',
+    button: 'Hold to a reference DEM…',
+    title: 'Open Georeference, which fetches a free DEM and rebuilds the sparse model on it',
+  },
   tab: {
     gcps: 'GCP Accuracy',
     poses: 'Pose Residuals',
