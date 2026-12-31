@@ -12,6 +12,7 @@ import { parseLas, parseLasSource } from './las.js'
 import { parseLaz } from './laz.js'
 import { parseXyzText, parseXyzChunks } from './cloudText.js'
 import { prepareCloudForExport } from '../products/exporters.js'
+import { absolutePositions } from '../products/flatAxes.js'
 import { voxelDownsample } from '../products/cloudEdit.js'
 
 // Cheap binary-magic sniff over the first bytes (no text decode — a 500 MB LAS
@@ -128,6 +129,11 @@ export function cloudStats(parsed) {
   }
 }
 
+// Past one plane the merged positions come relative to `origin` (exporters.js); a cloud
+// holds them absolute.
+const withAbsolutePositions = ({ origin, ...cloud }) =>
+  origin ? { ...cloud, pos: absolutePositions({ pos: cloud.pos, origin }, cloud.count) } : cloud
+
 // Apply the modal's import settings to a parsed cloud/mesh. `unitScale`
 // multiplies coordinates; `swapYZ` converts a Y-up source to Z-up via a proper
 // +90° rotation about X — (x, y, z) → (x, −z, y) — which preserves handedness
@@ -174,7 +180,7 @@ export function applyImportTransform(parsed, { unitScale = 1, swapYZ = false, su
   if (subsampleCell > 0 && !parsed.idx) {
     out = Object.keys(out.attributes || {}).length
       ? voxelDownsample(out, { cell: subsampleCell }, onLog)
-      : prepareCloudForExport(out, { cell: subsampleCell, onLog })
+      : withAbsolutePositions(prepareCloudForExport(out, { cell: subsampleCell, onLog }))
   }
   return out
 }

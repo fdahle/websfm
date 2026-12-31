@@ -12,6 +12,7 @@ import {
   meshExportShift,
   objMaterialLibrary,
 } from '../../core/products/exporters.js'
+import { absolutePositions } from '../../core/products/flatAxes.js'
 import { zipParts } from '../../utils/zip.js'
 import { cloudToLasParts } from '../../core/io/las.js'
 import { withVerticalWkt } from '../../core/verticalDatum.js'
@@ -113,7 +114,9 @@ export function makeExportOps({ lazCodec = null } = {}) {
       await lazCodec.ensure()
       const flat = {
         count: src.count ?? src.length,
-        pos: src.pos,
+        // The octree reads one array of absolute positions and knows no `origin`, which a
+        // cloud past one plane has (flatAxes.js).
+        pos: src.origin ? absolutePositions(src, src.count ?? src.length) : src.pos,
         col: color ? (src.col ?? null) : null,
         attributes: src.attributes ?? {},
       }

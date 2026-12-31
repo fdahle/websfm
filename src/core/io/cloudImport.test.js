@@ -1,7 +1,7 @@
 // Part of WebSfM, https://github.com/fdahle/websfm
 // Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
 
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import {
   sniffCloudFormat,
   looksLikeXyzText,
@@ -115,6 +115,21 @@ describe('applyImportTransform', () => {
     }
     const outMesh = applyImportTransform(mesh, { subsampleCell: 1 })
     expect(outMesh.nVerts).toBe(3) // untouched
+  })
+  it('keeps a subsample past one plane of positions where it was', async () => {
+    // One buffer holds one point here: the two that are left come relative to a corner.
+    vi.resetModules()
+    vi.doMock('../bufferLimit.js', async (original) => ({ ...(await original()), MAX_FLOAT64_XYZ_POINTS: 1 }))
+    try {
+      const { applyImportTransform: apply } = await import('./cloudImport.js')
+      const cloud = { count: 2, pos: Float64Array.from([500000.5, 7100000.5, 800.5, 500010.5, 7100000.5, 800.5]) }
+      const out = apply(cloud, { subsampleCell: 1 })
+      expect([...out.pos]).toEqual([...cloud.pos])
+      expect(out.origin).toBeUndefined()
+    } finally {
+      vi.doUnmock('../bufferLimit.js')
+      vi.resetModules()
+    }
   })
   it('returns the input untouched with default settings', () => {
     const parsed = { count: 1, pos: Float64Array.from([1, 2, 3]) }

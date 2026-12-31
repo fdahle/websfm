@@ -46,6 +46,7 @@ import { pluralize } from '../../core/textFormat.js'
 import { defaultExportName, exportFileName } from '../../core/exportNames.js'
 import { exportKeepMask } from '../../core/products/exportFilter.js'
 import { selectPoints } from '../../core/products/cloudEdit.js'
+import { absolutePositions } from '../../core/products/flatAxes.js'
 import { e57CrsProblem } from '../../core/io/e57Crs.js'
 import { msg, userError } from '../../core/i18n/msg.js'
 
@@ -97,9 +98,8 @@ export function createCloudExports({
       // worth of points (core/bufferLimit.js): refuse a larger cloud with the reason
       // rather than fail on the allocation.
       if (count > MAX_FLOAT64_XYZ_POINTS) throw new Error(tooManyPointsMessage('This cloud', count))
-      // A cloud prepared relative to `origin` (flatAxes.js) is made absolute again.
-      const pos = new Float64Array(src.pos.subarray(0, count * 3))
-      if (src.origin) for (let i = 0; i < pos.length; i++) pos[i] += src.origin[i % 3]
+      // A cloud prepared relative to `origin` is made absolute again.
+      const pos = absolutePositions(src, count)
       return {
         count,
         pos,
