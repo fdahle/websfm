@@ -95,9 +95,14 @@ describe('placeFromPartners', () => {
     expect(r.partners).toBe(2)
   })
 
-  it('refuses partners on one line with the photo (the position along it is undetermined)', async () => {
+  // Rays along one line leave the position along it open, whether they point the same way
+  // (both partners behind the photo) or at each other (one behind, one ahead).
+  it.each([
+    ['behind it', -900],
+    ['on both its sides', 1800],
+  ])('refuses partners on one line with the photo, %s', async (_, x) => {
     const A1 = nadir([0, 0, 3000], 0, 0.3)
-    const A2 = nadir([-900, 0, 3000], 0.5, 0.2) // the photo before A1: A2, A1, N in a row
+    const A2 = nadir([x, 0, 3000], 0.5, 0.2)
     const Nline = nadir([900, 0, 3000], 0, 0)
     const p = (cam, seed) => {
       const m = matches(cam, Nline, seed)

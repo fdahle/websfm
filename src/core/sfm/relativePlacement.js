@@ -65,7 +65,9 @@ export const cameraCentre = (cam) => mv(tr(cam.R), cam.t).map((x) => -x)
 
 /**
  * The point nearest a set of rays { C, d (unit) } in least squares, with each ray's
- * distance along itself (s) and from it (gap), and the widest angle between two rays.
+ * distance along itself (s) and from it (gap), and the widest angle between the lines of
+ * two rays (0 to 90°): rays that point at each other leave the point along them as open
+ * as rays that point the same way.
  */
 export function crossRays(rays) {
   const A = [
@@ -93,7 +95,7 @@ export function crossRays(rays) {
   let maxAngle = 0
   for (let i = 0; i < rays.length; i++)
     for (let j = 0; j < i; j++) {
-      const a = (Math.acos(Math.max(-1, Math.min(1, dot(rays[i].d, rays[j].d)))) * 180) / Math.PI
+      const a = (Math.acos(Math.min(1, Math.abs(dot(rays[i].d, rays[j].d)))) * 180) / Math.PI
       maxAngle = Math.max(maxAngle, a)
     }
   return { X, along, gaps, maxAngleDeg: maxAngle }
