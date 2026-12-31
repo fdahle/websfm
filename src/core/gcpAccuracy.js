@@ -44,7 +44,17 @@ export function covarianceFromGcp(gcp) {
   ]
 }
 
-export function invert3(m) {
+// Below this share of what independent axes would give, a determinant is rounding noise.
+const SINGULAR = 1e-12
+const sigmasOf = (covariance) => [0, 1, 2].map((i) => Math.sqrt(Math.abs(covariance[i][i])))
+
+/**
+ * The inverse of a covariance, or null when it is singular. It is judged in units of `sigmas`,
+ * one per axis, so that neither the unit (degrees, feet) nor axes of different units matter.
+ */
+export function invert3(covariance, sigmas = sigmasOf(covariance)) {
+  if (!sigmas.every((s) => s > 0)) return null
+  const m = covariance.map((row, i) => row.map((value, j) => value / sigmas[i] / sigmas[j]))
   const a = m[0][0],
     b = m[0][1],
     c = m[0][2],
@@ -64,13 +74,13 @@ export function invert3(m) {
     H = b * g - a * h,
     I = a * e - b * d
   const det = a * A + b * D + c * G
-  if (!Number.isFinite(det) || Math.abs(det) < 1e-24) return null
+  if (!Number.isFinite(det) || Math.abs(det) < SINGULAR) return null
   const q = 1 / det
   return [
     [A * q, B * q, C * q],
     [D * q, E * q, F * q],
     [G * q, H * q, I * q],
-  ]
+  ].map((row, i) => row.map((value, j) => value / sigmas[i] / sigmas[j]))
 }
 
 export const precisionFromGcp = (gcp) => {
@@ -126,11 +136,13 @@ export function normalizedGroundResidual(gcp, residual) {
 }
 
 // √(rᵀ Σ⁻¹ r) for a 3-D residual and its covariance (null when Σ is not positive
-// definite) — the normalised residual, with `axes` the per-axis rᵢ / √Σᵢᵢ.
-export function normalizedWithCovariance(residual, covariance) {
+// definite) — the normalised residual, with `axes` the per-axis rᵢ / √Σᵢᵢ. For a Σ that is a
+// difference, `own` is what was subtracted from: an axis with nothing left but rounding
+// noise is singular beside it, not a very accurate one.
+export function normalizedWithCovariance(residual, covariance, own = covariance) {
   if (!covariance || !residual?.every(Number.isFinite)) return null
   if (!(covariance[0][0] > 0 && covariance[1][1] > 0 && covariance[2][2] > 0)) return null
-  const P = invert3(covariance)
+  const P = invert3(covariance, sigmasOf(own))
   if (!P) return null
   const chi2 = residual.reduce((s, ri, i) => s + ri * P[i].reduce((t, v, j) => t + v * residual[j], 0), 0)
   if (!(chi2 >= 0)) return null

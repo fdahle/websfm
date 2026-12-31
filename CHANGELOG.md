@@ -37,6 +37,7 @@ Notable changes to WebSfM. The format follows
 - **Project actions work on the start screen.** The items of a project's ⋯ menu (Rename, Duplicate, Delete) did not react to a click while the start screen was open, only in the project list of an open project. They now work in both.
 - **The Quality Report's overview lines up.** A row with a button, such as GCP File, had its arrow further left than the other rows; the button now sits before the arrow.
 - **A georeference survives reopening after a change of coordinate system.** In a project whose coordinate system was changed after its photos came in, opening it again could drop the georeference and mark the DEM and orthophoto as outdated.
+- **GCP accuracies count in projects in degrees.** Accurate GCPs in a longitude and latitude project were treated as having no accuracy, so they did not hold the model.
 
 ## [1.2.1] — 2026-12-27
 

@@ -712,6 +712,7 @@ export function createGeoreferencing({
         const nr = normalizedWithCovariance(
           residual,
           predictedCov.inFit ? subCovariance(own, predictedCov.cov) : addCovariance(own, predictedCov.cov),
+          own,
         )
         if (nr) return nr
       }
