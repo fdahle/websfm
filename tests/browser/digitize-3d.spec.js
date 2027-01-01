@@ -65,13 +65,14 @@ const tool = (page) =>
   })
 
 // Where one of a photo's own pixels is on the screen, read from the transform it is drawn
-// with (a turned photo's box says nothing about its corners).
+// with (a turned photo's box says nothing about its corners). The one the app set, not the
+// computed one: until its next frame WebKit computes none for a photo that just appeared.
 async function screenOf(page, side, [px, py]) {
   const photo = page.locator(`[data-test=digitize-${side}]`).locator('img')
   await expect(photo).not.toHaveClass(/pending/)
   return photo.evaluate(
     (el, [px, py]) => {
-      const p = new DOMMatrix(getComputedStyle(el).transform).transformPoint(new DOMPoint(px, py))
+      const p = new DOMMatrix(el.style.transform).transformPoint(new DOMPoint(px, py))
       const b = el.parentElement.getBoundingClientRect()
       return { x: b.x + p.x, y: b.y + p.y, box: [b.x, b.y, b.right, b.bottom] }
     },
