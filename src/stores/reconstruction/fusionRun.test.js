@@ -83,6 +83,27 @@ describe('fusion over the pool', () => {
     expect(slabs.sort()).toEqual([0, 1, 2, 3, 4, 5])
     expect(cancelRun).not.toHaveBeenCalled()
   })
+
+  it('sweeps the scene from one end to the other, whatever the sizes of the slabs', async () => {
+    const uneven = { ...plan, slabs: plan.slabs.map((s, i) => ({ ...s, cells: [100, 104, 98, 103, 99, 101][i] })) }
+    const open = []
+    let widest = 0
+    workerDensify.mockImplementation(async (req) => {
+      if (req.mode === 'plan') return { plan: uneven }
+      open.push(req.slab)
+      widest = Math.max(widest, Math.max(...open) - Math.min(...open))
+      await new Promise((r) => setTimeout(r, 1))
+      open.splice(open.indexOf(req.slab), 1)
+      return { part: { count: 0 }, counters: {}, stream: {} }
+    })
+    await runs()
+      .densifyParallel([], {}, 16e9, 2, null, () => true)
+      .catch(() => {})
+    const slabs = workerDensify.mock.calls.filter(([r]) => r.mode === 'slab').map(([r]) => r.slab)
+    expect(slabs).toEqual([0, 1, 2, 3, 4, 5])
+    // Two workers are never further apart than neighbours.
+    expect(widest).toBe(1)
+  })
 })
 
 describe('fusion on one worker', () => {

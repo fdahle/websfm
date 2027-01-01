@@ -133,8 +133,11 @@ export function createFusionRun({
       for (let i = 0; i < nT; i++) f += (slabDone[i] * plan.slabs[i].cells) / totalCells
       onProgress?.(Math.round(f * nT), nT, lbl, PLAN_SHARE + (1 - PLAN_SHARE) * f, 'fuse')
     }
-    // Largest slabs first, so the pool does not end on one long straggler.
-    const queue = plan.slabs.map((s, i) => i).sort((a, b) => plan.slabs[b].cells - plan.slabs[a].cells)
+    // From one end of the scene to the other: slabs fused side by side, and one after the
+    // other, then share their maps, which the system's file cache still holds. Largest first
+    // (the slabs are about equal, balancedFusionSlabs) jumped over the block, and maps larger
+    // than that cache were read from the disk again for every slab.
+    const queue = plan.slabs.map((_, i) => i)
     const parts = new Array(nT),
       counters = [],
       streams = []

@@ -2116,7 +2116,10 @@ takes the most that can, down to two. Every slab reads again each map it spans, 
 k workers is taken only while it reads no more of the saved maps than k times one piece
 (`planReadBytes`: each map's planes, or its box, and its views' depth planes per slab that
 visits it, cache hits left out): many thin slabs over a few very large maps read each map once
-per slab, and four film frames planned for six workers came to thousands of slabs. When whole
+per slab, and four film frames planned for six workers came to thousands of slabs. The workers
+take the slabs in order along the axis (`fusionRun.js`), so slabs fused at the same time or one
+after the other share most of their maps, and the system's file cache still holds them; out of
+order, maps larger than that cache come from the disk again for nearly every slab. When whole
 planes leave room for one worker only (a few very large film frames), slabs are planned for
 box reads: each slab reads just its outline's pixel box of each map (`readDepthCrop`,
 `boxedStreamedInput`). The boxes are guessed from the estimate's per-map bins as bands across
