@@ -126,6 +126,63 @@ describe('bounded map loading', () => {
     expect(batches).toBeGreaterThan(4)
   })
 
+  // A cloud over budget is planned at coarser merge cells, 2^¼ at a time, until one fits. The
+  // plan must be the one measured at that cell directly, and its price one more read of each
+  // map however many cells it tries.
+  it('finds the merge cell that fits the budget in one more read of the maps', async () => {
+    const ms = [...maps(), ...maps().map((m, j) => ({ ...m, uuid: `far${j}`, t: [m.t[0] - 30, 0, 10] }))]
+    const entries = files(ms)
+    const load = (i) => readDepthFiles(entries[i])
+    const opts = { planOnly: true, step: 1, removeIsolated: false, position: 'mean' }
+    const planned = async (o, runBatch) => {
+      const reads = ms.map(() => 0),
+        logs = []
+      const plan = await fuseDepthMapsStreamed(entries, load, { ...opts, ...o }, (m) => logs.push(m), {
+        loadDepth: (i) => readDepthOnly(entries[i]),
+        loadLight: (i) => (reads[i]++, readDepthCostMap(entries[i])),
+        runBatch,
+      })
+      return { plan, reads, logs }
+    }
+    const auto = (await planned({})).plan.mergeCell
+    const at = (k) => auto * 2 ** (k / 4)
+    const at1 = (await planned({ mergeCell: auto, memBudgetBytes: 1, autoStep: false })).plan.refused
+    const fitsAt = async (k, limit) => !(await planned({ mergeCell: at(k), ...limit, autoStep: false })).plan.refused
+    // Limits that take one and several coarser cells: the memory, and the points the browser
+    // can hold in one cloud.
+    const limits = [
+      ...[0.8, 0.5].map((share) => ({ memBudgetBytes: Math.ceil(at1.total * share) })),
+      ...[0.9, 0.6, 0.45, 0.35].map((share) => ({ limits: { cloudPoints: Math.ceil(at1.cells * share) } })),
+    ]
+    const tried = new Set()
+    for (const limit of limits) {
+      const { plan, reads, logs } = await planned(limit)
+      const k = logs.filter((m) => m.includes('coarser cell')).length
+      if (!k || logs.some((m) => m.includes('re-planning at step'))) continue
+      tried.add(k)
+      expect(plan.mergeCell).toBeCloseTo(at(k), 12)
+      expect(await fitsAt(k, limit)).toBe(true)
+      expect(await fitsAt(k - 1, limit)).toBe(false)
+      const direct = await planned({ mergeCell: plan.mergeCell, ...limit })
+      expect({ ...plan, stream: null }).toEqual({ ...direct.plan, stream: null })
+      for (const [i, n] of reads.entries()) expect(n).toBe(direct.reads[i] + 1)
+      // Split over workers, the same plan.
+      const split = async ({ batch, params }) => {
+        const parts = []
+        for (const refs of [ms.map((_, i) => i).slice(0, 3), ms.map((_, i) => i).slice(3)]) {
+          const it = fusionPrepassSteps(entries, refs, batch, structuredClone(params))
+          let r = it.next()
+          while (!r.done) r = it.next(await readDepthCostMap(entries[r.value.light]))
+          parts.push(structuredClone(r.value))
+        }
+        return parts
+      }
+      const shared = await planned(limit, split)
+      expect({ ...shared.plan, stream: null }).toEqual({ ...plan, stream: null })
+    }
+    expect(Math.max(...tried)).toBeGreaterThanOrEqual(3)
+  })
+
   it('reads only depth and cost for the pre-passes, and fuses the identical cloud', async () => {
     const ms = maps(),
       entries = files(ms),

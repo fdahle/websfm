@@ -70,6 +70,19 @@ describe('fusion plan', () => {
     expect(f.every((x, i) => i === 0 || x > f[i - 1])).toBe(true)
     expect(f.at(-1)).toBeLessThan(1)
   })
+
+  it('a plan that tries coarser cells never shows its progress going back', () => {
+    const ms = maps(),
+      calls = []
+    const need = fuseDepthMaps(ms, { memBudgetBytes: 1, autoStep: false }).refused.total
+    fuseDepthMaps(ms, { planOnly: true, memBudgetBytes: Math.ceil(need * 0.4) }, () => {}, {
+      onPlanProgress: (...a) => calls.push(a),
+    })
+    expect(calls.some((c) => c[2].includes('coarser cells'))).toBe(true)
+    const f = calls.map((c) => c[3])
+    expect(f.every((x, i) => i === 0 || x >= f[i - 1])).toBe(true)
+    expect(f.at(-1)).toBeLessThan(1)
+  })
 })
 
 // The cell estimate split over workers: each share's hash sample (at its own level) merged

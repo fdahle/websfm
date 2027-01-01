@@ -183,11 +183,22 @@ function selectRank(a, n, k) {
 // With `withCorners` it also keeps each map's depth-slice corners (`corners`, the
 // frustum the streamed consistency check culls with), so the streamed runner knows
 // every reference's comparison list before the pass starts.
-function* fusionCellEstimateSteps(
-  maps,
-  refs,
-  { cell, step, maxCost, region, sampleCap, tile = null, withCorners = false, reach = 0 },
-) {
+function* fusionCellEstimateSteps(maps, refs, params) {
+  const est = cellEstimator(refs, params)
+  for (let r = 0; r < refs.length; r++) est.add(r, yield { light: refs[r], pass: 'estimate' })
+  return est.part()
+}
+// The same at several merge cells (`cells`: [{ cell, reach }]) in one read of each map: a
+// part per cell. What a plan over budget measures its coarser cells with.
+function* fusionCellLadderSteps(maps, refs, { cells, ...params }) {
+  const ests = cells.map((c) => cellEstimator(refs, { ...params, ...c }))
+  for (let r = 0; r < refs.length; r++) {
+    const m = yield { light: refs[r], pass: 'coarserCells' }
+    for (const est of ests) est.add(r, m)
+  }
+  return ests.map((est) => est.part())
+}
+function cellEstimator(refs, { cell, step, maxCost, region, sampleCap, tile = null, withCorners = false, reach = 0 }) {
   const inv = 1 / cell
   let level = 0,
     mask = 0,
@@ -201,8 +212,8 @@ function* fusionCellEstimateSteps(
   // Per map, its pixels past the gates by cell index along the tile axis, in bins of
   // ELIG_BIN cells: what a streamed slab's check holds for it (planStreamedInput).
   const mapBins = k ? [] : null
-  for (let r = 0; r < refs.length; r++) {
-    const m = yield { light: refs[r], pass: 'estimate' }
+  // Map `refs[r]`'s pixels.
+  const add = (r, m) => {
     const { width: w, height: h, depth, cost } = m
     const unproject = pixelUnprojector(m),
       P = { x: 0, y: 0, z: 0 }
@@ -249,7 +260,7 @@ function* fusionCellEstimateSteps(
     if (bins) mapBins.push(Float64Array.from([...bins].flat()))
     if (corners) corners[r] = sliceCorners(m, 0, w, 0, h)
   }
-  return {
+  const part = () => ({
     refs: Int32Array.from(refs),
     mapBins,
     candidates,
@@ -260,7 +271,8 @@ function* fusionCellEstimateSteps(
     mapHi,
     mapReach,
     corners,
-  }
+  })
+  return { add, part }
 }
 
 // The estimate of all maps from the parts of fusionCellEstimateSteps (each over some of
@@ -537,10 +549,12 @@ function* fusionSlabOutlineSteps(maps, refs, { slabs, halo, reach = 0, step, max
 
 // One pre-pass over `refs` (a share of the maps, in order), for a worker of a split
 // plan (workers/ops/dense.js `mode: 'prepass'`); the plan merges the shares in map
-// order. `kind`: 'costBounds' | 'estimate' | 'outlines', with that pass's parameters.
+// order. `kind`: 'costBounds' | 'estimate' | 'coarserCells' | 'outlines', with that pass's
+// parameters.
 export function* fusionPrepassSteps(maps, refs, kind, params) {
   if (kind === 'costBounds') return yield* fusionCostBoundsSteps(maps, refs, params)
   if (kind === 'estimate') return yield* fusionCellEstimateSteps(maps, refs, params)
+  if (kind === 'coarserCells') return yield* fusionCellLadderSteps(maps, refs, params)
   if (kind === 'outlines') return yield* fusionSlabOutlineSteps(maps, refs, params)
   throw new Error(`fusion pre-pass: unknown kind ${kind}`)
 }
@@ -688,7 +702,8 @@ export function fusionGates(opts = {}) {
 // quarry's 347 saved maps that was minutes of a bar with no news. `hooks.onPlanProgress
 // (done, total, label, fraction)` hears each read: done/total within the current pass,
 // fraction over the whole plan (the last pass is only planned when streaming, so an
-// untiled plan ends with a short jump; a re-plan at a coarser step re-counts).
+// untiled plan ends with a short jump; a plan over budget adds the coarser cells' pass, and
+// the fraction waits where it was until that one is past it).
 // The plan's share of a fusion progress bar: on quarry (347 saved maps) the pre-passes
 // are roughly a quarter of Stage B once the merge-cell pass stopped sorting boxed depths.
 export const FUSION_PLAN_SHARE = 0.25
@@ -696,6 +711,7 @@ const PLAN_PASS_LABELS = {
   count: 'counting valid pixels',
   costBounds: 'cost statistics and scene bounds',
   estimate: 'measuring the cloud size',
+  coarserCells: 'measuring the cloud at coarser cells',
   outlines: 'slab outlines',
 }
 export function* fusionPlanSteps(maps, opts, onLog, hooks = {}) {
@@ -709,7 +725,9 @@ export function* fusionPlanSteps(maps, opts, onLog, hooks = {}) {
   if (hooks.streaming) order.push('outlines')
   let pass = null,
     done = 0,
+    shown = 0,
     r = steps.next()
+  const at = (f) => (shown = Math.max(shown, f))
   while (!r.done) {
     const q = r.value
     const kind = q?.batch ?? q?.pass
@@ -717,13 +735,14 @@ export function* fusionPlanSteps(maps, opts, onLog, hooks = {}) {
       if (kind !== pass) {
         pass = kind
         done = 0
+        if (!order.includes(kind)) order.splice(order.indexOf('estimate') + 1, 0, kind)
       }
       const k = Math.max(0, order.indexOf(kind))
       const label = `Planning fusion (${k + 1}/${order.length}): ${PLAN_PASS_LABELS[kind]}`
-      if (q.batch) report(0, n, label, k / order.length)
+      if (q.batch) report(0, n, label, at(k / order.length))
       else {
         done++
-        report(done, n, label, Math.min(0.99, (k + done / n) / order.length))
+        report(done, n, label, at(Math.min(0.99, (k + done / n) / order.length)))
       }
     }
     r = steps.next(yield q)
@@ -731,25 +750,8 @@ export function* fusionPlanSteps(maps, opts, onLog, hooks = {}) {
   return r.value
 }
 
-function* planSteps(maps, opts, onLog, hooks) {
-  const gates = fusionGates(opts)
-  const { consistencyPx, depthTolRel, step, removeIsolated } = gates
-
-  // Every pre-pass is one read of every map, split over the pool's workers when the
-  // runner can (hooks.batches: it answers a { batch, params } request with the shares'
-  // parts, in map order — fusion.js fuseDepthMapsStreamed), else run here as one part.
-  // Either way the parts merge to the same plan (fusionPrepassSteps).
-  const all = maps.map((_, i) => i)
-  function* prepass(kind, params) {
-    if (hooks.batches) return yield { batch: kind, params }
-    return [yield* fusionPrepassSteps(maps, all, kind, params)]
-  }
-  const perMap = (parts) => {
-    const out = new Array(maps.length)
-    for (const p of parts) p.refs.forEach((mi, r) => (out[mi] = p.maps[r]))
-    return out
-  }
-
+// The plan's first pass: what it knows of the scene whatever the merge cell and the step.
+function* sceneSteps(maps, { prepass, perMap, bboxStride, withGsd }) {
   // Cost samples (sampled, one sort: the summary median and the weak-signal check) and
   // the scene bounds, in one read of each map. The samples are every valid pixel whose
   // index among all maps' valid pixels is a multiple of the stride, the stride capping
@@ -758,11 +760,6 @@ function* planSteps(maps, opts, onLog, hooks) {
   // Scene bounds from a coarse valid-depth grid (fuseBboxStride-th row/col of each
   // map) — enough to size the voxel-key packing without a full unprojection pass.
   // The same read gives each map's GSD when the merge cell is automatic (mapGsd).
-  // mergeCell: null ⇒ auto (median GSD); ≤0 ⇒ "disabled" — streamed as a tiny cell so
-  // the flat output ≈ raw count but never a per-point object list (a true no-merge
-  // would resurrect the OOM).
-  const mergeOpt = numOpt(opts.mergeCell, null) // blank / non-finite ⇒ auto
-  const bboxStride = DENSE_TUNING.fuseBboxStride
   const counts = []
   if (knownValidCounts(maps)) for (const m of maps) counts.push(m.validPx)
   else
@@ -780,7 +777,7 @@ function* planSteps(maps, opts, onLog, hooks) {
   let starts = startsOf(counts)
   const totalValid = starts[maps.length]
   const stride = totalValid ? Math.max(1, Math.floor(totalValid / DENSE_TUNING.fuseCostMaxSamples)) : 0
-  const abParams = { stride, bboxStride, gsd: !(mergeOpt > 0) }
+  const abParams = { stride, bboxStride, gsd: withGsd }
   let ab = perMap(yield* prepass('costBounds', { ...abParams, starts }))
   // A recorded count that is not the map's own (a map rewritten since) moves every later
   // sample: sample again from the counts the read found, as one pass over the actual
@@ -809,40 +806,7 @@ function* planSteps(maps, opts, onLog, hooks) {
     costStats = { n: readValid, p70: at(0.7), median: at(0.5) }
   }
 
-  // Defaults when the user hasn't overridden them (null, or blank / out of range): minViews
-  // = min(2, nMaps−1) so a 2-image project can still fuse (needs 1 agreeing view); maxCost
-  // = the fixed default (fusionCostSteps says why it no longer adapts to the data);
-  // Infinity is an explicit "no cost gate".
-  const minViews = numOpt(opts.minViews, Math.max(1, Math.min(2, maps.length - 1)), { int: true, min: 1 })
-  const twoPhotoStereo = boolOpt(opts.twoPhotoStereo, DENSE_TUNING.filterTwoPhotoStereo)
-  const maxCost = opts.maxCost === Infinity ? Infinity : numOpt(opts.maxCost, DENSE_FUSE_DEFAULTS.maxCost, { min: 0 })
-  onLog(
-    `Fusion: valid-pixel cost median ${costStats.median.toFixed(2)}, p70 ${costStats.p70.toFixed(2)} ` +
-      `(${costStats.n} px)`,
-    'info',
-    'Dense',
-  )
-  // A real ZNCC match is ≥ ~0.55 (cost ≤ 0.45). A p70 above 0.55 means the
-  // photoconsistency signal is weak across the whole set: the problem is upstream of
-  // fusion, so say so.
-  if (costStats.p70 > 0.55) {
-    onLog(
-      `Fusion: the depth maps match weakly — 70 % of pixels cost ${costStats.p70.toFixed(2)} or more (> 0.55: most match at a correlation below 0.45). ` +
-        'Check the camera calibration, or build the depth maps at a higher Quality.',
-      'warn',
-      'Dense',
-    )
-  }
-
-  onLog(
-    `Fusion: ${pluralize(maps.length, 'map')}, minViews ${minViews}, maxCost ${maxCost}, ` +
-      `depth tol ${(depthTolRel * 100).toFixed(1)}%, consistency ±${consistencyPx}px, step ${step}px` +
-      `${twoPhotoStereo && minViews > 1 ? '; 1 view where only two photos see the ground' : ''}`,
-    'info',
-    'Dense',
-  )
-
-  const gsds = mergeOpt > 0 ? null : []
+  const gsds = withGsd ? [] : null
   const bounds = { minX: Infinity, minY: Infinity, minZ: Infinity, maxX: -Infinity, maxY: -Infinity, maxZ: -Infinity }
   for (const { bounds: b, gsd } of ab) {
     if (gsds && gsd != null) gsds.push(gsd)
@@ -858,6 +822,75 @@ function* planSteps(maps, opts, onLog, hooks) {
     bounds.minX = bounds.minY = bounds.minZ = 0
     bounds.maxX = bounds.maxY = bounds.maxZ = 0
   }
+  return { costStats, bounds, hasBounds, gsds }
+}
+
+// `known`: what an earlier plan of the same maps measured, for a re-plan at a coarser cell or
+// step: `scene` (the cost statistics, bounds and GSDs, which depend on neither) and
+// `estimates` (the cells at each coarser cell, by `cellScale`; they hold for one step).
+function* planSteps(maps, opts, onLog, hooks, known = {}) {
+  const gates = fusionGates(opts)
+  const { consistencyPx, depthTolRel, step, removeIsolated } = gates
+
+  // Every pre-pass is one read of every map, split over the pool's workers when the
+  // runner can (hooks.batches: it answers a { batch, params } request with the shares'
+  // parts, in map order — fusion.js fuseDepthMapsStreamed), else run here as one part.
+  // Either way the parts merge to the same plan (fusionPrepassSteps).
+  const all = maps.map((_, i) => i)
+  function* prepass(kind, params) {
+    if (hooks.batches) return yield { batch: kind, params }
+    return [yield* fusionPrepassSteps(maps, all, kind, params)]
+  }
+  const perMap = (parts) => {
+    const out = new Array(maps.length)
+    for (const p of parts) p.refs.forEach((mi, r) => (out[mi] = p.maps[r]))
+    return out
+  }
+
+  // mergeCell: null ⇒ auto (median GSD); ≤0 ⇒ "disabled" — streamed as a tiny cell so
+  // the flat output ≈ raw count but never a per-point object list (a true no-merge
+  // would resurrect the OOM).
+  const mergeOpt = numOpt(opts.mergeCell, null) // blank / non-finite ⇒ auto
+  const bboxStride = DENSE_TUNING.fuseBboxStride
+  const scene = known.scene ?? (yield* sceneSteps(maps, { prepass, perMap, bboxStride, withGsd: !(mergeOpt > 0) }))
+  const { costStats, bounds, hasBounds, gsds } = scene
+
+  // Defaults when the user hasn't overridden them (null, or blank / out of range): minViews
+  // = min(2, nMaps−1) so a 2-image project can still fuse (needs 1 agreeing view); maxCost
+  // = the fixed default (fusionCostSteps says why it no longer adapts to the data);
+  // Infinity is an explicit "no cost gate".
+  const minViews = numOpt(opts.minViews, Math.max(1, Math.min(2, maps.length - 1)), { int: true, min: 1 })
+  const twoPhotoStereo = boolOpt(opts.twoPhotoStereo, DENSE_TUNING.filterTwoPhotoStereo)
+  const maxCost = opts.maxCost === Infinity ? Infinity : numOpt(opts.maxCost, DENSE_FUSE_DEFAULTS.maxCost, { min: 0 })
+  // A re-plan logs only what it changes.
+  const first = !known.scene
+  if (first)
+    onLog(
+      `Fusion: valid-pixel cost median ${costStats.median.toFixed(2)}, p70 ${costStats.p70.toFixed(2)} ` +
+        `(${costStats.n} px)`,
+      'info',
+      'Dense',
+    )
+  // A real ZNCC match is ≥ ~0.55 (cost ≤ 0.45). A p70 above 0.55 means the
+  // photoconsistency signal is weak across the whole set: the problem is upstream of
+  // fusion, so say so.
+  if (first && costStats.p70 > 0.55) {
+    onLog(
+      `Fusion: the depth maps match weakly — 70 % of pixels cost ${costStats.p70.toFixed(2)} or more (> 0.55: most match at a correlation below 0.45). ` +
+        'Check the camera calibration, or build the depth maps at a higher Quality.',
+      'warn',
+      'Dense',
+    )
+  }
+
+  if (!known.estimates)
+    onLog(
+      `Fusion: ${pluralize(maps.length, 'map')}, minViews ${minViews}, maxCost ${maxCost}, ` +
+        `depth tol ${(depthTolRel * 100).toFixed(1)}%, consistency ±${consistencyPx}px, step ${step}px` +
+        `${twoPhotoStereo && minViews > 1 ? '; 1 view where only two photos see the ground' : ''}`,
+      'info',
+      'Dense',
+    )
 
   // Merge cell in world units (≈ one ground-sample-distance), clamped up if the
   // packed key would overflow float64.
@@ -899,9 +932,11 @@ function* planSteps(maps, opts, onLog, hooks) {
   // reach. One reach for the whole scene, from its farthest corner, made the halo of an
   // oblique block (photos that see to the horizon) wider than a slab, and the plan cut a
   // slab at every cell row: thousands of slabs, each reading its maps again.
-  const reach = gates.meanPosition && hasBounds ? (MEAN_REACH * depthTolRel) / mergeCell : 0
+  const reachAt = (cell) => (gates.meanPosition && hasBounds ? (MEAN_REACH * depthTolRel) / cell : 0)
+  const reach = reachAt(mergeCell)
+  const estParams = { step, maxCost, region, ...estOpts }
   const est = mergeCellEstimates(
-    yield* prepass('estimate', { cell: mergeCell, step, maxCost, region, reach, ...estOpts }),
+    known.estimates?.get(cellScale) ?? (yield* prepass('estimate', { cell: mergeCell, reach, ...estParams })),
     maps.length,
     estOpts,
   )
@@ -950,7 +985,7 @@ function* planSteps(maps, opts, onLog, hooks) {
   // memory leave the share whole while the budget is already spent.
   const ram = opts.ramBudgetBytes ?? 0
   const budget = poolCap && caps.wasm && ram > 0 ? Math.max(1, ram - held) : poolCap
-  if (held > 0 && budget)
+  if (first && held > 0 && budget)
     onLog(
       `Fusion: the open project holds ${formatBytes(held)} in this tab — planning with ${formatBytes(budget)} ` +
         `of the budget (${formatBytes(poolCap)} of it in buffers)`,
@@ -1227,7 +1262,20 @@ function* planSteps(maps, opts, onLog, hooks) {
       'info',
       'Dense',
     )
-    return yield* planSteps(maps, { ...opts, cellScale: cellScale * cellStep }, onLog, hooks)
+    // All the coarser cells in one read of the maps, the first time: a read per cell, and the
+    // scene's with it, was 27 of the 34 minutes of planning on 125 film maps of 5,713 px.
+    let estimates = known.estimates
+    if (!estimates) {
+      const scales = []
+      for (let c = cellScale * cellStep; c <= cellMax * (1 + 1e-9); c *= cellStep) scales.push(c)
+      const cells = scales.map((c) => {
+        const cell = clampCellForBounds(bounds, mergeCellOf(gsds) * c)
+        return { cell, reach: reachAt(cell) }
+      })
+      const parts = yield* prepass('coarserCells', { cells, ...estParams })
+      estimates = new Map(scales.map((c, i) => [c, parts.map((p) => p[i])]))
+    }
+    return yield* planSteps(maps, { ...opts, cellScale: cellScale * cellStep }, onLog, hooks, { scene, estimates })
   }
   const autoStepMax = numOpt(opts.fuseAutoStepMax, DENSE_TUNING.fuseAutoStepMax ?? 4, DENSE_KNOB_RANGES.fuseAutoStepMax)
   if ((overBudget || tooLarge) && opts.autoStep !== false && step * 2 <= autoStepMax) {
@@ -1236,7 +1284,7 @@ function* planSteps(maps, opts, onLog, hooks) {
       'warn',
       'Dense',
     )
-    return yield* planSteps(maps, { ...opts, step: step * 2 }, onLog, hooks)
+    return yield* planSteps(maps, { ...opts, step: step * 2 }, onLog, hooks, { scene })
   }
   if (tooLarge) {
     onLog(`Fusion: ${why}.`, 'error', 'Dense')
