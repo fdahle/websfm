@@ -109,6 +109,7 @@ test('marks to review survive closing the dialog, and Accept all takes those abo
   ])
 
   // And after the project is reopened.
+  await page.evaluate(async () => (await import('/src/utils/persistence.js')).flushPersistence())
   await page.reload()
   await page.getByText('My Project', { exact: true }).click()
   await expect

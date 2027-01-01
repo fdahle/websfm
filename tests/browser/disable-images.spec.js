@@ -86,6 +86,7 @@ test('a disabled photo keeps its pose, is left out of depth maps, and stays disa
   expect(said).toBe(true)
 
   // Saved: the project opened again still has it disabled, and Enable brings it back.
+  await page.evaluate(async () => (await import('/src/utils/persistence.js')).flushPersistence())
   await page.reload()
   await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?._instance?.setupState)
   await page.evaluate(

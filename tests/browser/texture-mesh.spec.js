@@ -72,6 +72,7 @@ test('a textured mesh shows its atlas and survives project reload', async ({ pag
   await expect.poll(layer).toEqual({ materials: 2, maps: [64, 64], groups: 2, uv: 6 })
   await page.screenshot({ path: test.info().outputPath('textured.png') })
 
+  await page.evaluate(async () => (await import('/src/utils/persistence.js')).flushPersistence())
   await page.reload()
   await page.locator('.project-main').filter({ hasText: 'My Project' }).click()
   await expect(page.locator('.loading-overlay')).toHaveCount(0)

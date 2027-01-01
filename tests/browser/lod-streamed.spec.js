@@ -131,6 +131,7 @@ test('a streamed LAS import is drawn, gridded, cropped and exported from its oct
       [6, 149_500],
     ])
 
+  await page.evaluate(async () => (await import('/src/utils/persistence.js')).flushPersistence())
   await page.reload()
   await page.locator('.project-main').filter({ hasText: 'My Project' }).click()
   await expect(page.locator('.loading-overlay')).toHaveCount(0)
