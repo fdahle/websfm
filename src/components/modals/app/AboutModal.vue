@@ -25,6 +25,8 @@ import { useModalsStore } from '../../../stores/useModalsStore.js'
 const emit = defineEmits(['close'])
 const { t } = useI18n()
 const licenseUrl = `${import.meta.env.BASE_URL}LICENSE`
+// The installed app's icon (scripts/generate-icons.mjs), so the logo has one source.
+const logoUrl = `${import.meta.env.BASE_URL}icons/icon-192.png`
 const modals = useModalsStore()
 function reportProblem() {
   modals.reportProblemOpen = true
@@ -104,7 +106,7 @@ const tabs = ['about', 'credits', 'references', 'licenses']
     </template>
     <!-- Brand hero -->
     <div class="hero">
-      <div class="hero-mark"><Icon name="cube" /></div>
+      <img class="hero-mark" :src="logoUrl" alt="" />
       <div class="hero-text">
         <div class="hero-name">WebSfM <BetaBadge /></div>
         <div class="hero-tag">{{ t('about.tagline', { version: APP_VERSION }) }}</div>
@@ -237,16 +239,8 @@ const tabs = ['about', 'credits', 'references', 'licenses']
   width: 46px;
   height: 46px;
   flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 12px;
-  color: #fff;
-  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #7c5cff));
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 40%, transparent);
-}
-.hero-mark :deep(.icon) {
-  width: 26px;
-  height: 26px;
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px var(--panel-border);
 }
 .hero-name {
   font-size: 20px;

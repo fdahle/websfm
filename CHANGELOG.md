@@ -20,6 +20,7 @@ Notable changes to WebSfM. The format follows
 
 - **A GCP mark that fits several photos waits for you.** When the photo name of an imported mark fits more than one photo, as when two flights number their photos alike, WebSfM asks which photo it is on instead of taking the first. Until you choose, the mark is not used and is listed under the GCPs in the sidebar.
 - **A project open in another tab asks you to close it there.** Opening it a second time showed an error; now you can close it in the other tab and choose Try again. If the last project is open elsewhere at the start, the project list comes up.
+- **WebSfM's logo in About.** Other ▸ About shows the logo of the browser tab and the installed app, instead of a plain cube.
 
 ### Performance
 - **Faster SIFT matching on the GPU.** Match Features compares SIFT descriptors on the GPU in the compact form they are stored in, which takes clearly less time per pair of photos, with exactly the same matches. It also needs a quarter of the graphics memory for them. Learned descriptors, and SIFT from projects made before the compact form, are matched as before, as is everything in a browser without the instructions for it.
