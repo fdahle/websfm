@@ -590,6 +590,19 @@ model can be untriangulated). At
 interim track filter drops whatever is still under 1.5° once the new photo has added its
 view. Where the rescue does not fire, nothing changes.
 
+**Placement without 3D points** (`core/sfm/relativePlacement.js`, `register.js`
+`placeStalled`). A photo at the end of a strip can share its ground with registered photos
+without any of it being triangulated, so there is nothing to resect against. After the
+rescue, its matches to each of up to four registered partners still give an essential
+matrix, and with it the photo's rotation and the direction from that partner. Where the
+rotations agree and the directions of two partners cross at 5° or more, the crossing is the
+camera centre. The angle is the one between the lines, so a photo on the line through its
+partners is refused, behind them or between them: its position along the line is open. With
+one partner, or directions that do not cross, at least three 3D points the photo already
+sees must agree on the distance along the direction. Over a plane each essential matrix has
+a twin (§4.2); the combination the partners agree on is kept. The pose must then
+triangulate the photo's matches, or it is left out.
+
 **Self-calibration is refused below 3 cameras** in every pass: a 2-camera model returns
 whatever k1 the noise prefers, and the keypoint view is derived from it.
 
@@ -2224,7 +2237,7 @@ shallower than 25°, and a vertical camera grid before a façade (a nadir block 
 
 **Mixed looks, read against the ground** (`mixedLookUp`). The trim keeps the verticals only
 while they are the larger group. A partial model of a trimetrogon flight can be mostly one
-oblique side (Rachel, first run: 12 left obliques, 4 verticals, one bent strip, no usable
+oblique side (a few verticals among many left obliques, one bent strip, no usable
 camera plane), and its trimmed look is ~60° off. Where the sparse cloud is clearly a plane
 (smallest spread ≤ 30 % of the middle, after dropping the farthest 10 % of up to 20,000
 sampled points), its normal, turned toward the cameras, is the ground's. When the camera

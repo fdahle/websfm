@@ -29,8 +29,8 @@ Rules that are easy to miss:
   blocks) over the worker pool (`POOL_SIZE`, `worker:` pins a call; split as in
   `core/dense/depthSplit.js`, each worker with its share of the memory budget), or run
   inner loops on the threaded WASM build (rayon, `src/wasm/reconstruction-mt`). One
-  worker is right only where it is measured to be faster (a GPU path; fusion, which is
-  bound by reads): say so in a comment. Log how many workers a run used.
+  worker is right only where it is measured to be faster (a GPU path): say so in a
+  comment. Log how many workers a run used.
 - A dialog that runs a processing step (Reconstruct, and every Tools dialog with
   settings and a Run button) shows its settings as numbered `SettingsStep`s in run
   order, each listed once as a group (its header with a short fact opens it; its

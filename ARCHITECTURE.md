@@ -191,10 +191,9 @@ to the algorithm; the other steps differ only in file names.
   `keyLabel(id)`, and the Shortcuts dialog (`?`) lists the table, so the three agree.
 - **Heavy CPU work uses every core.** `workers/computeClient.js` runs a pool of up to
   eight workers. A stage made of independent items spreads them over the pool (matching
-  by pair, detection by image, depth maps and the ortho by chunks, each worker with its
-  share of the memory budget), and bundle adjustment runs on WASM threads. Where a stage
-  stays on one worker (a GPU path, or fusion, which is bound by reads), a comment says
-  why.
+  by pair, detection by image, depth maps and the ortho by chunks, fusion by slabs, each
+  worker with its share of the memory budget), and bundle adjustment runs on WASM
+  threads. Where a stage stays on one worker (a GPU path), a comment says why.
 - **Log derived values with their inputs.** Every automatically chosen value gets a
   log line, so a run can be reproduced from its log. Sources, levels and channels are
   in `core/logRules.js`, the rules in [conventions](docs/conventions.md#the-console).

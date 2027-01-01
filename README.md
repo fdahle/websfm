@@ -102,7 +102,7 @@ methods behind each stage.
 
 | Area | Highlights |
 | --- | --- |
-| **Import** | Photos, video (frames picked by camera motion and sharpness), masks, camera poses and calibration, GCPs, polygon and line layers (CSV, GeoJSON, GeoPackage, Shapefile), reference DEMs and orthophotos, point clouds and meshes; projects from COLMAP, Metashape, OpenSfM, OpenMVG, NVM and Bundler |
+| **Import** | Photos, video (frames picked by camera motion and sharpness), masks, camera poses and calibration, GCPs (CSV, or an OpenDroneMap `gcp_list.txt`), polygon and line layers (CSV, GeoJSON, GeoPackage, Shapefile), reference DEMs and orthophotos, point clouds and meshes; projects from COLMAP, Metashape, OpenSfM, OpenMVG, NVM and Bundler |
 | **Alignment** | SIFT or learned detectors (ALIKED, DISK, SuperPoint); brute-force, LightGlue or FlexGlue matching with RANSAC verification; incremental reconstruction with bundle adjustment and self-calibration, fisheye lenses included; the Workflow Builder runs the stages in one go, with quality gates between them |
 | **Masks** | By rule (the photo's edges, printed text, a colour, flat areas such as sky or water, everything but the object), from mask files, or painted by hand with Smart Select's help |
 | **Georeferencing** | GCPs marked in the photos or on the map, or found automatically against a reference orthophoto or a free Sentinel-2 image; RTK and EXIF camera positions; scale bars; any CRS (proj4), with datum grids you load for centimetre-level shifts; camera positions that disagree with the rest found and left out; a model held to a reference DEM of yours or a free one (Copernicus, GEM-15); DEM co-registration |
@@ -218,7 +218,7 @@ sparse ETH3D scenes (where some of its runs fail), and its checkpoint heights ar
 PUTI with RTK. Its dense clouds are more accurate at 2 cm and more complete on open outdoor
 scenes, in about 60 % of WebSfM's time at the same quality setting. WebSfM's DEMs leave
 cells without texture empty instead of interpolating them, so they cover less ground, and
-on Iceland Metashape aligns every scan and its DEM covers nearly twice the area.
+on Iceland Metashape aligns every scan, and where both DEMs have heights its are the closer.
 
 Not yet verified:
 
@@ -343,7 +343,7 @@ correctness.
 
 In practice:
 
-- **Verify before relying on results.** As with any research tool in beta, check
+- **Verify before relying on results.** As with any research tool, check
   reconstructions and measurements, and compare georeferenced results against known
   control.
 - **Every method is documented.** The in-app glossary (**Other ▸ Glossary**, source

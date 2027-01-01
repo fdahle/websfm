@@ -29,4 +29,5 @@ for a fix before disclosing the issue publicly.
 
 ## Supported versions
 
-WebSfM is in beta. Fixes go into the latest version on `main` only.
+Fixes go into the newest version, which websfm.app always serves. The older versions kept at
+`websfm.app/v/<version>/` are frozen and get none.
