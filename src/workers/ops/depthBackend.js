@@ -254,8 +254,11 @@ export async function depthMapOnBackend(bk, job) {
       bk.probe = null
     } else if (bk.backend) {
       bk.gpuMaps++
+      // Not in the geometric pass (a run continued there has no verdict yet): its CPU map
+      // is one step without a level to give up after, many minutes on a large photo.
       if (
         canProbe &&
+        !geomInputs &&
         bk.gpuMaps === 2 &&
         !gpuVerdict.has(bk.gpuDevice) &&
         total - k > 2 &&
