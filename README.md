@@ -192,7 +192,8 @@ surveyed GCPs held out as checkpoints, ETH3D ground truth and airborne LiDAR. CO
 Metashape and OpenDroneMap (ODM) run on the same images on the same machine for
 comparison.
 
-Results, each from the run dated in [docs/BENCHMARKS.md](docs/BENCHMARKS.md):
+Results, measured with WebSfM 1.0.0, each from the run dated in
+[docs/BENCHMARKS.md](docs/BENCHMARKS.md):
 
 <!-- results:start: made by `npm run docs:readme` from docs/BENCHMARKS.md -->
 | Dataset | Images registered | Result | Compared against |
