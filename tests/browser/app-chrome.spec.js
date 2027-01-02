@@ -4,6 +4,7 @@
 import { test, expect } from './fixtures.js'
 
 // The app's own chrome: Settings ▸ General ▸ Notices hides the bug-report button,
+// the map's credits open beside that button,
 // Settings ▸ General ▸ Language lists the languages by how far they are translated,
 // Settings' advanced rows show with its footer switch, the Guide's tab strip keeps to one row however many operations are open,
 // What's New leaves glossary terms unlinked, the ribbon's search runs a command and shows a greyed one's place and reason, and
@@ -65,6 +66,30 @@ test('Settings hides the bug-report button, and it stays hidden after a reload',
   await expect(page.locator('.loading-overlay')).toHaveCount(0)
   await expect(page.locator('.bug-report-fab')).toHaveCount(0)
   expect(errors).toEqual([])
+})
+
+// Both sit at the bottom right; the bug button lies above the map and would take the click.
+test('the map credits open beside the bug-report button', async ({ page }) => {
+  await page.route('https://tile.openstreetmap.org/**', (route) => route.abort())
+  await createProject(page)
+  await page.evaluate(async () => {
+    const { useProjectsStore } = await import('/src/stores/useProjectsStore.js')
+    const projects = useProjectsStore()
+    await projects.setProjectCrs(projects.currentProjectId, 'EPSG:32632')
+  })
+  await page.locator('.tab', { hasText: /^2D$/ }).click()
+  const fab = await page.locator('.bug-report-fab').boundingBox()
+  const credits = page.locator('.map-viewer .ol-attribution')
+  const button = credits.locator('button')
+  await expect(button).toBeVisible()
+  const corner = await button.boundingBox()
+  expect(corner.x).toBeGreaterThanOrEqual(fab.x + fab.width)
+  if (await credits.locator('ul').isVisible()) await button.click({ timeout: 5000 })
+  await expect(credits.locator('ul')).toBeHidden()
+  await button.click({ timeout: 5000 })
+  await expect(credits.locator('ul')).toContainText('OpenStreetMap')
+  const text = await credits.locator('ul').boundingBox()
+  expect(text.x + text.width).toBeLessThanOrEqual(fab.x)
 })
 
 test('High contrast and colour-blind-safe colours apply at once and after a reload', async ({ page }) => {

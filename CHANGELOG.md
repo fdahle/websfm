@@ -62,6 +62,7 @@ Notable changes to WebSfM. The format follows
 - **Matches and features stay together after a crash.** When the tab closed or the disk filled up while photos were detected again or features were imported, a project could keep matches or descriptors of the earlier detection beside the new keypoints, and Sparse Model used wrong matches without a warning. Such a photo now counts as not detected until all of its new features are saved.
 - **Continue detects every photo that was not saved.** After a crash during Detect Features, Continue could take a photo as done whose new features had not reached the disk, and keep its earlier ones. It now goes by what is saved, also after a full disk.
 - **A move between the browser and a folder is whole or undone.** When a move could not be finished, as on a full browser storage, the project could end up half in each place. It now stays where it was, and the same folder can be picked again. The move to a folder also works when the browser storage takes nothing more.
+- **The map's credits can be opened again.** In the 2D view the bug-report button covered the small button that names the sources of the background map; the two now sit side by side.
 
 ## [1.2.1] — 2026-12-27
 

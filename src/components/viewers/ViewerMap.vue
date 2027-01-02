@@ -39,6 +39,7 @@ import {
 import { useContextMenu } from '../../composables/useContextMenu.js'
 import { copyToClipboard } from '../../composables/useToasts.js'
 import { useMapSettings } from '../../composables/useMapSettings.js'
+import { useUiSettings } from '../../composables/useUiSettings.js'
 import { useMapLayers } from '../../composables/useMapLayers.js'
 import { createMapContext, clearMapContext } from './map/mapContext.js'
 import { imageStyle, gcpStyle, poseStyle, footprintStyle } from './map/mapStyles.js'
@@ -70,6 +71,7 @@ import { t, tx } from '../../composables/useI18n.js'
 //   core/mapData.js                what gets plotted, hover text
 
 const { basemap, satelliteUrl, satelliteAttribution } = useMapSettings()
+const { showBugButton } = useUiSettings()
 
 const props = defineProps({
   images: { type: Array, default: () => [] },
@@ -898,7 +900,7 @@ defineExpose({
         }
       "
     >
-      <div ref="mapEl" class="ol-map" />
+      <div ref="mapEl" class="ol-map" :class="{ 'beside-bug-button': showBugButton }" />
       <ViewerContextMenu :menu="ctxMenu" :items="ctxItems" @select="onCtxSelect" />
       <!-- Keyed by layer: a new target starts a fresh drawing (the tab does the same
            when its raster changes). -->
@@ -1162,6 +1164,11 @@ defineExpose({
 </style>
 
 <style>
+/* Opened, the credits' text starts left of the floating bug-report button (App.vue ▸
+   .bug-report-fab, 40 to 84 px from the window's edge), which lies above the map. */
+.beside-bug-button .ol-attribution ul {
+  margin-right: 58px;
+}
 /* OL attribution — blend with dark theme */
 [data-theme='dark'] .ol-attribution button,
 [data-theme='dark'] .ol-attribution ul {

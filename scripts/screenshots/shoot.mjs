@@ -46,7 +46,7 @@ const args = process.argv.slice(2)
 const rebuild = args.includes('--rebuild')
 const outAt = args.indexOf('--out')
 const outDir = outAt >= 0 ? resolve(args[outAt + 1]) : join(repo, 'docs/images')
-const only = args.filter((a, i) => !a.startsWith('--') && i !== outAt + 1)
+const only = args.filter((a, i) => !a.startsWith('--') && (outAt < 0 || i !== outAt + 1))
 for (const id of only) if (!SHOTS.some((s) => s.id === id)) throw new Error(`no shot "${id}"`)
 
 function run(cmd, cmdArgs) {

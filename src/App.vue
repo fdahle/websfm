@@ -1439,10 +1439,11 @@ provideSidebar(sidebarContext)
 
 <style scoped>
 /* Floating "report a bug" button, bottom-right. Sits above normal content but
-   below modals/overlays (z 299+) so it never covers a dialog. */
+   below modals/overlays (z 299+) so it never covers a dialog. Left of the 2D map's credits
+   button (ViewerMap.vue), which keeps the corner whether or not this one is shown. */
 .bug-report-fab {
   position: fixed;
-  right: 18px;
+  right: 40px;
   bottom: 18px;
   z-index: 200;
   width: 44px;
