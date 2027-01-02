@@ -556,19 +556,20 @@ test("the bug-report button stays left of the assistant's panel, also when it is
   }
   await openPanel(true)
   await expect(panel.locator('.compose .btn-primary')).toBeVisible()
-  expect(await gap()).toBe(40)
+  await expect.poll(gap).toBe(40)
 
   const before = await panel.boundingBox()
   await page.mouse.move(before.x, before.y + 200)
   await page.mouse.down()
   await page.mouse.move(before.x - 80, before.y + 200, { steps: 4 })
   await page.mouse.up()
-  expect((await panel.boundingBox()).width).toBeGreaterThan(before.width + 50)
-  expect(await gap()).toBe(40)
+  // Polled: a slow browser draws the new width after the mouse events are through.
+  await expect.poll(async () => (await panel.boundingBox()).width).toBeGreaterThan(before.width + 50)
+  await expect.poll(gap).toBe(40)
 
   await openPanel(false)
   await expect(panel).toHaveCount(0)
-  expect(await fab.boundingBox()).toEqual(closed)
+  await expect.poll(() => fab.boundingBox()).toEqual(closed)
 })
 
 test("the assistant's header is as tall as the workspace's tab bar beside it", async ({ page }) => {
