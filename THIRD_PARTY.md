@@ -23,7 +23,7 @@ notice text:
 publishes no license text, [`licenses/packages/`](licenses/packages/) or
 [`licenses/crates/`](licenses/crates/) supplies the upstream text: `onnxruntime-web` (its
 `ThirdPartyNotices.txt` too), `@sqlite.org/sqlite-wasm`, `lerc` (with its NOTICE),
-`rstar` and `wasm_sync`.
+`standardwebhooks`, `rstar` and `wasm_sync`.
 
 ## Code taken into WebSfM's source
 
