@@ -1165,7 +1165,7 @@ defineExpose({
 
 <style>
 /* Opened, the credits' text starts left of the floating bug-report button (App.vue ▸
-   .bug-report-fab, 40 to 84 px from the window's edge), which lies above the map. */
+   .bug-report-fab, 40 to 84 px from the map's right edge), which lies above the map. */
 .beside-bug-button .ol-attribution ul {
   margin-right: 58px;
 }

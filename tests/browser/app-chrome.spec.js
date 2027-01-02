@@ -4,7 +4,7 @@
 import { test, expect } from './fixtures.js'
 
 // The app's own chrome: Settings ▸ General ▸ Notices hides the bug-report button,
-// the map's credits open beside that button,
+// the map's credits open beside that button, which keeps off the assistant's panel,
 // Settings ▸ General ▸ Language lists the languages by how far they are translated,
 // Settings' advanced rows show with its footer switch, the Guide's tab strip keeps to one row however many operations are open,
 // What's New leaves glossary terms unlinked, the ribbon's search runs a command and shows a greyed one's place and reason, and
@@ -534,6 +534,41 @@ test("the ribbon's search runs the command picked, and shows a greyed one's plac
   await list.getByRole('option').filter({ hasText: 'Shortcuts' }).first().click()
   await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible()
   expect(errors).toEqual([])
+})
+
+test("the bug-report button stays left of the assistant's panel, also when it is resized", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('websfm.assistant.enabled', 'true')
+    localStorage.setItem('websfm.assistant.keys', JSON.stringify({ anthropic: 'sk-ant-test-0000000000' }))
+  })
+  await createProject(page)
+  const openPanel = (on) =>
+    page.evaluate(async (v) => {
+      const { assistantOpen } = await import('/src/composables/useAssistant.js')
+      assistantOpen.value = v
+    }, on)
+  const fab = page.locator('.bug-report-fab')
+  const panel = page.locator('aside.assistant')
+  const closed = await fab.boundingBox()
+  const gap = async () => {
+    const [f, p] = [await fab.boundingBox(), await panel.boundingBox()]
+    return Math.round(p.x - (f.x + f.width))
+  }
+  await openPanel(true)
+  await expect(panel.locator('.compose .btn-primary')).toBeVisible()
+  expect(await gap()).toBe(40)
+
+  const before = await panel.boundingBox()
+  await page.mouse.move(before.x, before.y + 200)
+  await page.mouse.down()
+  await page.mouse.move(before.x - 80, before.y + 200, { steps: 4 })
+  await page.mouse.up()
+  expect((await panel.boundingBox()).width).toBeGreaterThan(before.width + 50)
+  expect(await gap()).toBe(40)
+
+  await openPanel(false)
+  await expect(panel).toHaveCount(0)
+  expect(await fab.boundingBox()).toEqual(closed)
 })
 
 test("the assistant's header is as tall as the workspace's tab bar beside it", async ({ page }) => {

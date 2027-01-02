@@ -145,6 +145,9 @@ const { showBugButton, openLastProject } = useUiSettings()
 // ── Sidebar resize ──────────────────────────────────────────────────────────────
 const { sidebarWidth, startSidebarResize } = useSidebarResize()
 const { width: assistantWidth, start: startAssistantResize } = useAssistantResize()
+// The bug button keeps 40 px from the workspace's right edge: left of the 2D map's credits
+// button (ViewerMap.vue), and of the assistant's panel while it is open, whose Send it covered.
+const bugButtonRight = computed(() => `${(assistantOpen.value ? assistantWidth.value : 0) + 40}px`)
 
 // ── Reconstruction ────────────────────────────────────────────────────────────
 // Project-scoped store; restore/clear run through the project-store registry.
@@ -1410,6 +1413,7 @@ provideSidebar(sidebarContext)
     <button
       v-if="showBugButton"
       class="bug-report-fab"
+      :style="{ right: bugButtonRight }"
       :title="t('report.title')"
       :aria-label="t('report.title')"
       @click="reportProblemOpen = true"
@@ -1439,11 +1443,10 @@ provideSidebar(sidebarContext)
 
 <style scoped>
 /* Floating "report a bug" button, bottom-right. Sits above normal content but
-   below modals/overlays (z 299+) so it never covers a dialog. Left of the 2D map's credits
-   button (ViewerMap.vue), which keeps the corner whether or not this one is shown. */
+   below modals/overlays (z 299+) so it never covers a dialog. Its `right` is
+   bugButtonRight, above. */
 .bug-report-fab {
   position: fixed;
-  right: 40px;
   bottom: 18px;
   z-index: 200;
   width: 44px;
