@@ -135,7 +135,9 @@ test('exports the results as a page that works on a plain web host', async ({ pa
     // The map draws the orthophoto: more than the page's plain background.
     const colours = () =>
       site.evaluate(() => {
+        // The page is ready before the map's first frame, which makes the canvas.
         const c = document.querySelector('#map canvas')
+        if (!c?.width) return 0
         const { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height)
         const seen = new Set()
         for (let i = 0; i < data.length; i += 4 * 97)
